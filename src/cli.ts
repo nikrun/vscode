@@ -224,6 +224,129 @@ export function execNikJson<T>(nikExe: string, subArgs: string[], cwd?: string):
   });
 }
 
+export interface TestListItem {
+  id: string;
+  unit: string;
+  class: string;
+  method: string;
+  file: string;
+  line: number;
+}
+
+export interface TestWarning {
+  file?: string | null;
+  line?: number;
+  message: string;
+}
+
+export interface TestListResponse {
+  success: boolean;
+  mode: 'list';
+  project?: { kind: string; name: string; manifestPath: string; projectDir: string };
+  warnings?: TestWarning[];
+  tests: TestListItem[];
+  error?: string;
+}
+
+export interface TestBuildDiagnostic {
+  file: string | null;
+  line: number;
+  column: number;
+  severity: string;
+  code: number;
+  message: string;
+}
+
+export interface TestSummaryCounts {
+  total: number;
+  passed: number;
+  failed: number;
+  errors: number;
+  ignored: number;
+}
+
+export type TestStreamEvent =
+  | { event: 'build'; success: boolean; durationMs?: number; diagnostics?: TestBuildDiagnostic[] }
+  | { event: 'start'; id: string }
+  | { event: 'output'; id?: string; text: string }
+  | { event: 'pass'; id: string; durationMs?: number }
+  | {
+      event: 'fail';
+      id: string;
+      kind?: 'failure' | 'error';
+      message?: string;
+      file?: string | null;
+      line?: number;
+      exception?: string;
+      durationMs?: number;
+    }
+  | { event: 'ignore'; id: string; message?: string }
+  | {
+      event: 'summary';
+      success: boolean;
+      exitCode?: number;
+      durationMs?: number;
+      summary?: TestSummaryCounts;
+      leaks?: { unfreedBlocks: number };
+      error?: string;
+    };
+
+/**
+ * Spawns `nik test --json-stream` and invokes `onEvent` for every NDJSON line on stdout.
+ * Cancelling the token kills the process. Resolves with the exit code (null when killed).
+ */
+export function spawnNikTestStream(
+  nikExe: string,
+  subArgs: string[],
+  cwd: string | undefined,
+  onEvent: (event: TestStreamEvent) => void,
+  token?: vscode.CancellationToken,
+  onStderr?: (text: string) => void
+): Promise<number | null> {
+  const args = buildGlobalNikArgs(['test', ...subArgs, '--json-stream']);
+  return new Promise<number | null>((resolve, reject) => {
+    const child = cp.spawn(nikExe, args, { cwd, windowsHide: true });
+    let buffer = '';
+    const flushLine = (line: string): void => {
+      const trimmed = line.trim();
+      if (trimmed.length === 0) {
+        return;
+      }
+      try {
+        const parsed = JSON.parse(trimmed) as TestStreamEvent;
+        if (parsed && typeof parsed === 'object' && 'event' in parsed) {
+          onEvent(parsed);
+        }
+      } catch {
+        // Ignore non-JSON noise on stdout.
+      }
+    };
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => {
+      buffer += chunk;
+      let idx = buffer.indexOf('\n');
+      while (idx >= 0) {
+        flushLine(buffer.slice(0, idx));
+        buffer = buffer.slice(idx + 1);
+        idx = buffer.indexOf('\n');
+      }
+    });
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk: string) => onStderr?.(chunk));
+    const sub = token?.onCancellationRequested(() => {
+      child.kill();
+    });
+    child.on('error', (err) => {
+      sub?.dispose();
+      reject(err);
+    });
+    child.on('close', (code) => {
+      flushLine(buffer);
+      sub?.dispose();
+      resolve(code);
+    });
+  });
+}
 export function discoverProfilesFromManifest(workspaceRoot?: string): string[] {
   const defaults = ['debug', 'release'];
   if (!workspaceRoot) {

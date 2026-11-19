@@ -2,10 +2,11 @@ import * as vscode from 'vscode';
 import { buildGlobalNikArgs, getActiveProfile, resolveNikExecutable } from './cli';
 
 interface NikTaskDefinition extends vscode.TaskDefinition {
-  command: 'build';
+  command: 'build' | 'test';
   profile?: string;
   clean?: boolean;
   manifest?: string;
+  filter?: string[];
 }
 
 export class NikTaskProvider implements vscode.TaskProvider {
@@ -24,6 +25,17 @@ export class NikTaskProvider implements vscode.TaskProvider {
         command: 'build',
         profile: activeProfile,
         clean: true
+      }),
+      this.createTestTask(`test (${activeProfile})`, {
+        type: NikTaskProvider.NikTaskType,
+        command: 'test',
+        profile: activeProfile
+      }),
+      this.createTestTask(`test --clean (${activeProfile})`, {
+        type: NikTaskProvider.NikTaskType,
+        command: 'test',
+        profile: activeProfile,
+        clean: true
       })
     ];
     return tasks;
@@ -37,7 +49,22 @@ export class NikTaskProvider implements vscode.TaskProvider {
         : `build (${def.profile ?? getActiveProfile()})`;
       return this.createBuildTask(label, def, task.scope);
     }
+    if (def.command === 'test') {
+      const profile = def.profile ?? getActiveProfile();
+      const label = def.clean ? `test --clean (${profile})` : `test (${profile})`;
+      return this.createTestTask(label, def, task.scope);
+    }
     return undefined;
+  }
+
+  public createTestTask(
+    label: string,
+    definition: NikTaskDefinition,
+    scope: vscode.WorkspaceFolder | vscode.TaskScope = vscode.TaskScope.Workspace
+  ): vscode.Task {
+    const task = this.createNikTask('test', label, definition, scope);
+    task.group = vscode.TaskGroup.Test;
+    return task;
   }
 
   public createBuildTask(
@@ -45,8 +72,19 @@ export class NikTaskProvider implements vscode.TaskProvider {
     definition: NikTaskDefinition,
     scope: vscode.WorkspaceFolder | vscode.TaskScope = vscode.TaskScope.Workspace
   ): vscode.Task {
+    const task = this.createNikTask('build', label, definition, scope);
+    task.group = definition.clean ? vscode.TaskGroup.Rebuild : vscode.TaskGroup.Build;
+    return task;
+  }
+
+  private createNikTask(
+    command: 'build' | 'test',
+    label: string,
+    definition: NikTaskDefinition,
+    scope: vscode.WorkspaceFolder | vscode.TaskScope
+  ): vscode.Task {
     const nikExe = resolveNikExecutable() ?? 'nik';
-    const subArgs: string[] = ['build'];
+    const subArgs: string[] = [command];
 
     const profile = (definition.profile ?? getActiveProfile()).trim();
     if (profile.length > 0) {
@@ -54,6 +92,10 @@ export class NikTaskProvider implements vscode.TaskProvider {
     }
     if (definition.clean) {
       subArgs.push('--clean');
+    }
+    if (command === 'test') {
+      const filters = (definition.filter ?? []).filter((f) => f.trim().length > 0);
+      subArgs.push(...filters);
     }
     if (definition.manifest && definition.manifest.trim().length > 0) {
       subArgs.push('--manifest', definition.manifest.trim());
@@ -86,7 +128,6 @@ export class NikTaskProvider implements vscode.TaskProvider {
       execution,
       problemMatchers
     );
-    task.group = definition.clean ? vscode.TaskGroup.Rebuild : vscode.TaskGroup.Build;
     task.presentationOptions = {
       reveal: vscode.TaskRevealKind.Always,
       panel: vscode.TaskPanelKind.Shared,
