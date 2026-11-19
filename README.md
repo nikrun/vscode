@@ -31,7 +31,7 @@
   - Integrates cleanly into VS Code's native `{}` Language Status indicator (shown only when editing Object Pascal files or `nik.yaml`) rather than cluttering the global status bar.
   - Displays the declarative `nik.yaml` `toolchain.fpc` version (`3.2.2`, `3.2.4`, `3.3.1`), warns automatically when a required SDK is not yet installed in `~/.nikrun`, and lets you switch `debug`, `release`, or custom profiles for both `nik lsp` and `nik build`.
 - **First-Class `nik.yaml` Authoring:**
-  - Ships a complete JSON Schema (`schemas/nik-yaml.schema.json`) with validation and autocompletion for `program`, `library`, and `package` manifests.
+  - Native `nik lsp` code intelligence directly inside `nik.yaml` (zero third-party YAML extensions required): attribute `Hover` explanations with exact `ppc*` compiler flag mappings and live SDK/`nik.lock` status, context-aware key/enum/path `Completion`, dynamic `toolchain.fpc` version suggestions combining locally installed SDKs with cached online `index.json` releases, `Document Symbols` outline, and `Go to Definition` into `.pas` entry files and package manifests — alongside a bundled JSON Schema (`schemas/nik-yaml.schema.json`).
 - **Instant, Duplicate-Free Builds (`Ctrl+Shift+B`):**
   - Pressing `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS) compiles immediately with the active profile (`nik build --profile <activeProfile>`) with zero extra task-picker dialogs, while delegating *Problems*-panel diagnostics cleanly to `nik lsp` so stale or duplicate markers never accumulate.
 - **Modern Object Pascal Syntax:**
