@@ -42,7 +42,7 @@
   "main": "./dist/extension.js",
   "contributes": {
     "icons": {
-      "nikrun": {
+      "nikrun-icon": {
         "description": "Nikrun emblem",
         "default": {
           "fontPath": "./images/nikrun-icons.woff",

@@ -23,6 +23,14 @@ const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8
 assert.strictEqual(pkg.main, './dist/extension.js', 'package.json main must point to ./dist/extension.js');
 assert.strictEqual(pkg.icon, 'images/icon.png', 'package.json icon must point to images/icon.png');
 
+const iconIdPattern = /^[a-z0-9]+(-[a-z0-9]+)+$/;
+for (const iconId of Object.keys(pkg.contributes?.icons ?? {})) {
+  assert.ok(
+    iconIdPattern.test(iconId),
+    `Invalid contributes.icons key '${iconId}': VS Code requires at least two segments (component-iconname)`
+  );
+}
+
 const brandAssets = [
   'images/icon.png',
   'images/file-icon-light.svg',
