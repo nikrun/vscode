@@ -17,11 +17,13 @@ import {
 import { NikLspManager } from './lspClient';
 import { NikStatusBar } from './statusBar';
 import { NikTaskProvider } from './taskProvider';
+import { NikTestController } from './testController';
 
 const NIK_SDK_TASK_TYPE = 'nik-sdk';
 
 let lspManager: NikLspManager | undefined;
 let statusBar: NikStatusBar | undefined;
+let testController: NikTestController | undefined;
 
 async function updateWorkspaceContext(): Promise<void> {
   const rootDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -306,10 +308,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   lspManager = new NikLspManager();
   statusBar = new NikStatusBar();
   const taskProvider = new NikTaskProvider();
+  testController = new NikTestController();
 
   context.subscriptions.push(
     lspManager,
     statusBar,
+    testController,
     vscode.tasks.registerTaskProvider(NikTaskProvider.NikTaskType, taskProvider),
     vscode.commands.registerCommand('nikrun.initProject', initWorkspaceProject),
     vscode.commands.registerCommand('nikrun.openManifest', openWorkspaceManifest),
@@ -327,15 +331,26 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand('nikrun.selectProfile', selectActiveProfile),
     vscode.commands.registerCommand('nikrun.buildProject', () => executeBuildTask(false)),
     vscode.commands.registerCommand('nikrun.cleanBuildProject', () => executeBuildTask(true)),
+    vscode.commands.registerCommand('nikrun.runTests', () => testController?.runAll(false)),
+    vscode.commands.registerCommand('nikrun.runTestsClean', () => testController?.runAll(true)),
+    vscode.commands.registerCommand('nikrun.refreshTests', () => testController?.refresh(true)),
     vscode.commands.registerCommand('nikrun.showOutput', () => lspManager?.showOutput())
   );
 
   // Refresh LanguageStatusItem on nik.yaml edits; restart LSP if nik.yaml is created/deleted externally
   const manifestWatcher = vscode.workspace.createFileSystemWatcher('**/nik.{yaml,yml}');
-  manifestWatcher.onDidChange(() => void statusBar?.refresh(), null, context.subscriptions);
+  manifestWatcher.onDidChange(
+    () => {
+      void statusBar?.refresh();
+      testController?.scheduleRefresh(true);
+    },
+    null,
+    context.subscriptions
+  );
   const restartOnCreateOrDelete = async (): Promise<void> => {
     await updateWorkspaceContext();
     await statusBar?.refresh();
+    testController?.scheduleRefresh(true);
     await restartOrStartLsp();
   };
   manifestWatcher.onDidCreate(restartOnCreateOrDelete, null, context.subscriptions);
@@ -346,11 +361,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.workspace.onDidChangeWorkspaceFolders(async () => {
       await updateWorkspaceContext();
       await statusBar?.refresh();
+      testController?.scheduleRefresh(true);
       await restartOrStartLsp();
     }),
     vscode.workspace.onDidChangeConfiguration(async (e) => {
       if (e.affectsConfiguration('nikrun')) {
         await statusBar?.refresh();
+        if (!e.affectsConfiguration('nikrun.test.autoRefresh')) {
+          testController?.scheduleRefresh(true);
+        }
         await restartOrStartLsp();
       }
     }),
