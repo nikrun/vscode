@@ -313,10 +313,8 @@
     "testOverlay": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["entry"],
+      "description": "nik test discovers *_test.pas / *.test.pas units automatically.",
       "properties": {
-        "entry": { "type": "string", "description": "Entry test runner `.pas` program." },
-        "output": { "type": "string", "description": "Optional test binary output path." },
         "toolchain": { "$ref": "#/definitions/toolchainSection" },
         "build": { "$ref": "#/definitions/buildSection" },
         "dependencies": { "$ref": "#/definitions/dependenciesSection" }

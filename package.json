@@ -1,7 +1,7 @@
 {
   "name": "vscode",
   "displayName": "Nikrun — Free Pascal & Object Pascal",
-  "description": "Zero-config Free Pascal & Object Pascal IDE support powered by Nikrun (nik lsp, nik.yaml schema, profile status & instant builds).",
+  "description": "Zero-config Free Pascal & Object Pascal IDE support powered by Nikrun (nik lsp, nik.yaml schema, profile status, instant builds & Test Explorer via nik test).",
   "version": "0.1.0",
   "publisher": "nikrun",
   "license": "GPL-3.0-or-later",
@@ -32,7 +32,11 @@
     "freepascal",
     "fpc",
     "nikrun",
-    "nik"
+    "nik",
+    "test",
+    "testing",
+    "unit test",
+    "fpcunit"
   ],
   "activationEvents": [
     "workspaceContains:**/nik.yaml",
@@ -118,6 +122,18 @@
         "title": "Nikrun: Clean & Rebuild Project (nik build --clean)"
       },
       {
+        "command": "nikrun.runTests",
+        "title": "Nikrun: Run Tests (nik test)"
+      },
+      {
+        "command": "nikrun.runTestsClean",
+        "title": "Nikrun: Clean & Run Tests (nik test --clean)"
+      },
+      {
+        "command": "nikrun.refreshTests",
+        "title": "Nikrun: Refresh Tests"
+      },
+      {
         "command": "nikrun.showOutput",
         "title": "Nikrun: Show Language Server Output"
       }
@@ -140,7 +156,8 @@
           "command": {
             "type": "string",
             "enum": [
-              "build"
+              "build",
+              "test"
             ],
             "description": "The nik CLI command to execute."
           },
@@ -150,11 +167,18 @@
           },
           "clean": {
             "type": "boolean",
-            "description": "Clean checkout build cache (.nik/cache) before building."
+            "description": "Clean build cache (.nik/cache for build, test build cache for test) before building."
           },
           "manifest": {
             "type": "string",
             "description": "Optional path to nik.yaml or project directory."
+          },
+          "filter": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Test id filters passed to `nik test` (only for command 'test'). `*` is a wildcard; a filter without `*` matches as a prefix at a `.` boundary."
           }
         }
       }
@@ -210,7 +234,7 @@
         "nikrun.profile": {
           "type": "string",
           "default": "debug",
-          "description": "Active `nik.yaml` profile passed to `nik lsp` and `nik build` (e.g. `debug`, `release`)."
+          "description": "Active `nik.yaml` profile passed to `nik lsp`, `nik build` and `nik test` (e.g. `debug`, `release`)."
         },
         "nikrun.lsp.enabled": {
           "type": "boolean",
@@ -231,6 +255,11 @@
           ],
           "default": "off",
           "description": "Traces JSON-RPC communication between VS Code and `nik lsp`."
+        },
+        "nikrun.test.autoRefresh": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically refresh the Test Explorer (`nik test --list`) when test units or `nik.yaml` change."
         }
       }
     }
