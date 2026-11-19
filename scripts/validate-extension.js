@@ -39,6 +39,31 @@ for (const kb of pkg.contributes?.keybindings ?? []) {
   );
 }
 
+for (const cmd of ['nikrun.runTests', 'nikrun.runTestsClean', 'nikrun.refreshTests']) {
+  assert.ok(declaredCommands.has(cmd), `Missing contributed command '${cmd}'`);
+}
+console.log('[PASS] Verified nik test commands');
+
+const nikTaskDef = (pkg.contributes?.taskDefinitions ?? []).find((t) => t.type === 'nik');
+assert.ok(nikTaskDef, "Missing taskDefinition for type 'nik'");
+const commandEnum = nikTaskDef.properties?.command?.enum ?? [];
+assert.ok(
+  commandEnum.includes('build') && commandEnum.includes('test'),
+  "nik task definition command enum must contain 'build' and 'test'"
+);
+assert.strictEqual(nikTaskDef.properties?.filter?.type, 'array', "nik task definition must declare array property 'filter'");
+assert.strictEqual(
+  pkg.contributes?.configuration?.properties?.['nikrun.test.autoRefresh']?.default,
+  true,
+  'nikrun.test.autoRefresh must default to true'
+);
+console.log('[PASS] Verified nik test task definition & settings');
+
+const testOverlay = JSON.parse(fs.readFileSync(path.join(rootDir, 'schemas/nik-yaml.schema.json'), 'utf8')).definitions?.testOverlay;
+assert.ok(testOverlay, 'Schema is missing definitions.testOverlay');
+assert.ok(!('entry' in (testOverlay.properties ?? {})) && !('output' in (testOverlay.properties ?? {})), 'testOverlay must not define entry/output');
+console.log('[PASS] Verified test overlay schema');
+
 const brandAssets = [
   'images/icon.png',
   'images/file-icon-light.svg',
@@ -57,3 +82,10 @@ assert.ok(fs.existsSync(bundlePath), 'Bundled dist/extension.js does not exist')
 const bundleStat = fs.statSync(bundlePath);
 assert.ok(bundleStat.size > 1024, 'Bundled dist/extension.js is unexpectedly small');
 console.log(`[PASS] Verified bundle dist/extension.js (${Math.round(bundleStat.size / 1024)} KB)`);
+
+const bundleSource = fs.readFileSync(bundlePath, 'utf8');
+assert.ok(
+  bundleSource.includes('createTestController') && bundleSource.includes('--json-stream'),
+  'Bundled dist/extension.js does not contain the Test Explorer controller'
+);
+console.log('[PASS] Verified testController is bundled');

@@ -34,6 +34,9 @@
   - Native `nik lsp` code intelligence directly inside `nik.yaml` (zero third-party YAML extensions required): attribute `Hover` explanations with exact `ppc*` compiler flag mappings and live SDK/`nik.lock` status, context-aware key/enum/path `Completion`, dynamic `toolchain.fpc` version suggestions combining locally installed SDKs with cached online `index.json` releases, `Document Symbols` outline, and `Go to Definition` into `.pas` entry files and package manifests — alongside a bundled JSON Schema (`schemas/nik-yaml.schema.json`).
 - **Instant, Duplicate-Free Builds (`Ctrl+Shift+B`):**
   - Pressing `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS) compiles immediately with the active profile (`nik build --profile <activeProfile>`) with zero extra task-picker dialogs, while delegating *Problems*-panel diagnostics cleanly to `nik lsp` so stale or duplicate markers never accumulate.
+- **Tests (`nik test`):**
+  - Test Explorer integration for Free Pascal & Object Pascal unit tests: Nikrun discovers `*_test.pas` / `*.test.pas` units via `nik test --list --json` (Unit ? Class ? Method, with source locations) and runs them with `nik test --json-stream` using the active profile � including live results, failure locations, captured output, build errors, and `heaptrc` leak reports.
+  - Commands `Nikrun: Run Tests (nik test)`, `Nikrun: Clean & Run Tests (nik test --clean)`, and `Nikrun: Refresh Tests`, plus a `nik` task (`"command": "test"`, optional `filter`) in the `Test` task group. The tree refreshes automatically when test units or `nik.yaml` change (`nikrun.test.autoRefresh`).
 - **Modern Object Pascal Syntax:**
   - Dedicated TextMate grammar and language configuration for `.pas`, `.pp`, `.lpr`, `.dpr`, and `.inc` files — supporting `&`-escaped identifiers, dotted unit/member names, structured compiler directives, and attributes.
 
