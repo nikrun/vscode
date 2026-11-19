@@ -162,8 +162,8 @@ export function resolveNikExecutable(): string | undefined {
   return undefined;
 }
 
-export function buildGlobalNikArgs(subArgs: string[]): string[] {
-  const args: string[] = ['--no-color'];
+export function buildGlobalNikArgs(subArgs: string[], includeNoColor = true): string[] {
+  const args: string[] = includeNoColor ? ['--no-color'] : [];
   const cfg = vscode.workspace.getConfiguration('nikrun');
   const explicitHome = (cfg.get<string>('nikrunHome') ?? '').trim();
   if (explicitHome.length > 0) {
@@ -324,43 +324,5 @@ export function readManifestFpcVersion(manifestPath: string): string | undefined
     return undefined;
   } catch {
     return undefined;
-  }
-}
-
-export function updateManifestFpcVersion(manifestPath: string, newVersion: string): boolean {
-  try {
-    const raw = fs.readFileSync(manifestPath, 'utf8');
-    const lineEnding = raw.includes('\r\n') ? '\r\n' : '\n';
-    const lines = raw.split(/\r?\n/);
-    let inToolchain = false;
-    let toolchainIndent = -1;
-
-    for (let i = 0; i < lines.length; i++) {
-      const stripped = lines[i].replace(/#.*$/, '');
-      if (stripped.trim().length === 0) {
-        continue;
-      }
-      const curIndent = (/^(\s*)/.exec(stripped)?.[1] ?? '').length;
-      if (inToolchain && curIndent <= toolchainIndent) {
-        inToolchain = false;
-      }
-      if (/^\s*toolchain\s*:\s*$/.test(stripped) && curIndent === 2) {
-        inToolchain = true;
-        toolchainIndent = curIndent;
-        continue;
-      }
-      if (inToolchain) {
-        const match = /^(\s*fpc\s*:\s*)(["']?)[^#"']*?\2(\s*(?:#.*)?)$/.exec(lines[i]);
-        if (match) {
-          const quote = match[2] ?? '';
-          lines[i] = `${match[1]}${quote}${newVersion}${quote}${match[3] ?? ''}`;
-          fs.writeFileSync(manifestPath, lines.join(lineEnding), 'utf8');
-          return true;
-        }
-      }
-    }
-    return false;
-  } catch {
-    return false;
   }
 }

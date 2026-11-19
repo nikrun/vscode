@@ -27,13 +27,13 @@
   - Automatically launches `nik lsp --stdio --profile <activeProfile>` with zero path guessing.
   - Real Free Pascal compiler diagnostics (`ppc* -Cn` errors, warnings, notes, hints) live as you type, using 250 ms debouncing and checkout-local unsaved editor overlays mapped to exact source lines & columns.
   - Hierarchical `Document Symbols` (Outline & Breadcrumbs), `Workspace Symbols`, `Go to Definition` deep into local packages and bundled Free Pascal `source/rtl` & `source/packages`, PasDoc `Hover` documentation, `Signature Help`, and `Completion`.
-- **One-Click SDK & Profile Switching:**
-  - Scaffold new projects (`Nikrun: Initialize Project` / `nik init`), switch your project's `nik.yaml` `toolchain.fpc` version (`3.2.2`, `3.2.4`, `3.3.1`), or install and update prebuilt SDKs (`nik sdk update`) straight from the status bar.
-  - Toggle `debug`, `release`, or custom `nik.yaml` build profiles with automatic `nik lsp` reload.
+- **Unobtrusive Language Status & Profile Switching:**
+  - Integrates cleanly into VS Code's native `{}` Language Status indicator (shown only when editing Object Pascal files or `nik.yaml`) rather than cluttering the global status bar.
+  - Displays the declarative `nik.yaml` `toolchain.fpc` version (`3.2.2`, `3.2.4`, `3.3.1`), warns automatically when a required SDK is not yet installed in `~/.nikrun`, and lets you switch `debug`, `release`, or custom profiles for both `nik lsp` and `nik build`.
 - **First-Class `nik.yaml` Authoring:**
   - Ships a complete JSON Schema (`schemas/nik-yaml.schema.json`) with validation and autocompletion for `program`, `library`, and `package` manifests.
-- **Duplicate-Free Build Tasks (`$nik-fpc`):**
-  - Integrated `nik build` and `nik build --clean` tasks (`Ctrl+Shift+B`) that coordinate cleanly with `nik lsp` so the *Problems* panel never accumulates stale or duplicate markers.
+- **Instant, Duplicate-Free Builds (`Ctrl+Shift+B`):**
+  - Pressing `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS) compiles immediately with the active profile (`nik build --profile <activeProfile>`) with zero extra task-picker dialogs, while delegating *Problems*-panel diagnostics cleanly to `nik lsp` so stale or duplicate markers never accumulate.
 - **Modern Object Pascal Syntax:**
   - Dedicated TextMate grammar and language configuration for `.pas`, `.pp`, `.lpr`, `.dpr`, and `.inc` files — supporting `&`-escaped identifiers, dotted unit/member names, structured compiler directives, and attributes.
 
@@ -69,7 +69,7 @@ vscode/
 │   ├── extension.ts                   # Extension activation & command registration
 │   ├── cli.ts                         # `nik` binary resolution & JSON command execution
 │   ├── lspClient.ts                   # `vscode-languageclient` lifecycle over `nik lsp --stdio`
-│   ├── statusBar.ts                   # Free Pascal SDK & active profile status-bar switchers
+│   ├── statusBar.ts                   # Native VS Code Language Status integration (`nik.yaml` FPC & active profile)
 │   ├── taskProvider.ts                # `nik build` / `nik build --clean` task provider
 │   └── version.ts                     # Build/channel version metadata
 ├── syntaxes/

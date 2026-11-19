@@ -19,11 +19,6 @@ export class NikTaskProvider implements vscode.TaskProvider {
         command: 'build',
         profile: activeProfile
       }),
-      this.createBuildTask('build (release)', {
-        type: NikTaskProvider.NikTaskType,
-        command: 'build',
-        profile: 'release'
-      }),
       this.createBuildTask(`build --clean (${activeProfile})`, {
         type: NikTaskProvider.NikTaskType,
         command: 'build',
@@ -71,7 +66,7 @@ export class NikTaskProvider implements vscode.TaskProvider {
 
     const execution = new vscode.ProcessExecution(
       nikExe,
-      buildGlobalNikArgs(subArgs),
+      buildGlobalNikArgs(subArgs, false),
       cwd ? { cwd } : undefined
     );
 
@@ -91,7 +86,7 @@ export class NikTaskProvider implements vscode.TaskProvider {
       execution,
       problemMatchers
     );
-    task.group = vscode.TaskGroup.Build;
+    task.group = definition.clean ? vscode.TaskGroup.Rebuild : vscode.TaskGroup.Build;
     task.presentationOptions = {
       reveal: vscode.TaskRevealKind.Always,
       panel: vscode.TaskPanelKind.Shared,

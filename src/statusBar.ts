@@ -9,81 +9,161 @@ import {
   SdkListResponse
 } from './cli';
 
+const NIKRUN_LANGUAGE_SELECTOR: vscode.DocumentSelector = [
+  { language: 'objectpascal' },
+  { language: 'pascal' },
+  { pattern: '**/nik.yaml' },
+  { pattern: '**/nik.yml' },
+  { pattern: '**/nik.lock' }
+];
+
 export class NikStatusBar implements vscode.Disposable {
-  private readonly sdkItem: vscode.StatusBarItem;
-  private readonly profileItem: vscode.StatusBarItem;
+  private readonly toolchainItem: vscode.LanguageStatusItem;
+  private profileItem: vscode.LanguageStatusItem | undefined;
+  private refreshSeq = 0;
+  private missingSdk = false;
 
   constructor() {
-    this.sdkItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
-    this.sdkItem.command = 'nikrun.selectSdk';
-    this.sdkItem.tooltip = 'Nikrun: Click to select project FPC version or install an SDK';
+    this.toolchainItem = vscode.languages.createLanguageStatusItem(
+      'nikrun.toolchain',
+      NIKRUN_LANGUAGE_SELECTOR
+    );
+    this.toolchainItem.name = 'Nikrun Toolchain';
+  }
 
-    this.profileItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99);
-    this.profileItem.command = 'nikrun.selectProfile';
-    this.profileItem.tooltip = 'Nikrun: Click to switch the active nik.yaml build & LSP profile';
+  public get isProjectSdkMissing(): boolean {
+    return this.missingSdk;
+  }
+
+  private ensureProfileItem(): vscode.LanguageStatusItem {
+    if (!this.profileItem) {
+      this.profileItem = vscode.languages.createLanguageStatusItem(
+        'nikrun.profile',
+        NIKRUN_LANGUAGE_SELECTOR
+      );
+      this.profileItem.name = 'Nikrun Profile';
+    }
+    return this.profileItem;
+  }
+
+  private clearProfileItem(): void {
+    this.profileItem?.dispose();
+    this.profileItem = undefined;
   }
 
   public async refresh(): Promise<void> {
+    const seq = ++this.refreshSeq;
     const nikExe = resolveNikExecutable();
     const rootDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     const manifestPath = findWorkspaceManifestPath(rootDir);
 
     if (!nikExe) {
-      this.sdkItem.command = 'nikrun.selectSdk';
-      this.sdkItem.text = '$(warning) Nikrun: CLI not found';
-      this.sdkItem.tooltip = 'Configure nikrun.cliPath or install nik into ~/.nikrun/bin';
-      this.sdkItem.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
-      this.sdkItem.show();
-      this.profileItem.hide();
+      this.missingSdk = false;
+      this.clearProfileItem();
+      this.toolchainItem.busy = false;
+      this.toolchainItem.severity = vscode.LanguageStatusSeverity.Error;
+      this.toolchainItem.text = 'Nikrun CLI (nik) not found';
+      this.toolchainItem.detail = 'Install nik into ~/.nikrun/bin or configure nikrun.cliPath';
+      this.toolchainItem.command = {
+        title: 'Open Settings',
+        command: 'workbench.action.openSettings',
+        arguments: ['nikrun.cliPath'],
+        tooltip: 'Configure nikrun.cliPath in VS Code settings'
+      };
       return;
     }
 
     if (!manifestPath) {
-      this.sdkItem.command = 'nikrun.initProject';
-      this.sdkItem.text = '$(nikrun-icon) Nikrun: Init Project';
-      this.sdkItem.tooltip = 'No nik.yaml found in workspace. Click to initialize a Nikrun project (nik init).';
-      this.sdkItem.backgroundColor = undefined;
-      this.sdkItem.show();
-      this.profileItem.hide();
+      this.missingSdk = false;
+      this.clearProfileItem();
+      this.toolchainItem.busy = false;
+      this.toolchainItem.severity = vscode.LanguageStatusSeverity.Information;
+      this.toolchainItem.text = '$(nikrun-icon) No nik.yaml in workspace';
+      this.toolchainItem.detail = 'Initialize a Nikrun project manifest';
+      this.toolchainItem.command = {
+        title: 'Init Project',
+        command: 'nikrun.initProject',
+        tooltip: 'Initialize a Nikrun project (nik init)'
+      };
       return;
     }
 
     const profile = getActiveProfile();
-    this.profileItem.text = `$(nikrun-icon) nik: ${profile}`;
-    this.profileItem.show();
+    const profItem = this.ensureProfileItem();
+    profItem.severity = vscode.LanguageStatusSeverity.Information;
+    profItem.text = `Profile: ${profile}`;
+    profItem.detail = 'Active nik lsp & nik build profile';
+    profItem.command = {
+      title: 'Switch Profile',
+      command: 'nikrun.selectProfile',
+      tooltip: 'Select active nik.yaml profile for nik lsp and nik build'
+    };
 
-    this.sdkItem.command = 'nikrun.selectSdk';
     const configuredFpc = readManifestFpcVersion(manifestPath);
 
     try {
       const sdkList = await execNikJson<SdkListResponse>(nikExe, ['sdk', 'list']);
+      if (seq !== this.refreshSeq) {
+        return;
+      }
+
+      this.toolchainItem.busy = false;
 
       if (!configuredFpc) {
-        this.sdkItem.text = '$(warning) FPC: Missing toolchain.fpc';
-        this.sdkItem.tooltip = 'Set toolchain.fpc in nik.yaml (or click to select an installed SDK version).';
-        this.sdkItem.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
-      } else {
-        const match = sdkList.sdks.find((s) => s.fpcVersion === configuredFpc);
-        if (match) {
-          this.sdkItem.text = `$(package) FPC ${match.fpcVersion}`;
-          this.sdkItem.tooltip = `Project FPC SDK (nik.yaml): ${match.sdkId}\nTarget: ${match.targetTriplet}\nCommit: ${formatShortCommit(match.gitCommit)}\nClick to change version, update, or install another SDK`;
-          this.sdkItem.backgroundColor = undefined;
-        } else {
-          this.sdkItem.text = `$(cloud-download) FPC ${configuredFpc} (Install)`;
-          this.sdkItem.tooltip = `nik.yaml requires FPC ${configuredFpc}, which is not installed yet.\nClick to install FPC ${configuredFpc}.`;
-          this.sdkItem.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
-        }
+        this.missingSdk = false;
+        this.toolchainItem.severity = vscode.LanguageStatusSeverity.Warning;
+        this.toolchainItem.text = 'FPC: Missing toolchain.fpc';
+        this.toolchainItem.detail = 'Set toolchain.fpc in nik.yaml';
+        this.toolchainItem.command = {
+          title: 'Open nik.yaml',
+          command: 'nikrun.openManifest',
+          tooltip: 'Open workspace nik.yaml'
+        };
+        return;
       }
-      this.sdkItem.show();
+
+      const match = sdkList.sdks.find((s) => s.fpcVersion === configuredFpc);
+      if (match) {
+        this.missingSdk = false;
+        this.toolchainItem.severity = vscode.LanguageStatusSeverity.Information;
+        this.toolchainItem.text = `$(nikrun-icon) FPC ${match.fpcVersion}`;
+        this.toolchainItem.detail = `${match.targetTriplet} · ${formatShortCommit(match.gitCommit)} (nik.yaml)`;
+        this.toolchainItem.command = {
+          title: 'Open nik.yaml',
+          command: 'nikrun.openManifest',
+          tooltip: 'Open workspace nik.yaml'
+        };
+      } else {
+        this.missingSdk = true;
+        this.toolchainItem.severity = vscode.LanguageStatusSeverity.Warning;
+        this.toolchainItem.text = `FPC ${configuredFpc} not installed`;
+        this.toolchainItem.detail = 'Required by nik.yaml for nik lsp';
+        this.toolchainItem.command = {
+          title: 'Install SDK',
+          command: 'nikrun.installSdk',
+          arguments: [configuredFpc],
+          tooltip: `Install Free Pascal ${configuredFpc} into ~/.nikrun`
+        };
+      }
     } catch {
-      this.sdkItem.text = '$(error) FPC: SDK check failed';
-      this.sdkItem.backgroundColor = undefined;
-      this.sdkItem.show();
+      if (seq !== this.refreshSeq) {
+        return;
+      }
+      this.missingSdk = false;
+      this.toolchainItem.busy = false;
+      this.toolchainItem.severity = vscode.LanguageStatusSeverity.Error;
+      this.toolchainItem.text = 'FPC: SDK check failed';
+      this.toolchainItem.detail = 'Failed to query nik sdk list --json';
+      this.toolchainItem.command = {
+        title: 'Show Output',
+        command: 'nikrun.showOutput',
+        tooltip: 'Open Nikrun Language Server output channel'
+      };
     }
   }
 
   public dispose(): void {
-    this.sdkItem.dispose();
-    this.profileItem.dispose();
+    this.toolchainItem.dispose();
+    this.clearProfileItem();
   }
 }

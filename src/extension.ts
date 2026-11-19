@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import {
+  buildGlobalNikArgs,
   discoverProfilesFromManifest,
   execNikJson,
   findWorkspaceManifestPath,
@@ -8,19 +9,66 @@ import {
   getHostTargetOsCpu,
   initCliContext,
   InitProjectResponse,
-  readManifestFpcVersion,
   RemoteSdkItem,
   RemoteSdkListResponse,
   resolveNikExecutable,
-  SdkListResponse,
-  updateManifestFpcVersion
+  SdkListResponse
 } from './cli';
 import { NikLspManager } from './lspClient';
 import { NikStatusBar } from './statusBar';
 import { NikTaskProvider } from './taskProvider';
 
+const NIK_SDK_TASK_TYPE = 'nik-sdk';
+
 let lspManager: NikLspManager | undefined;
 let statusBar: NikStatusBar | undefined;
+
+async function updateWorkspaceContext(): Promise<void> {
+  const rootDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const hasManifest = Boolean(findWorkspaceManifestPath(rootDir));
+  await vscode.commands.executeCommand('setContext', 'nikrun.hasManifest', hasManifest);
+}
+
+async function restartOrStartLsp(): Promise<boolean> {
+  if (!lspManager) {
+    return false;
+  }
+  if (lspManager.isRunning) {
+    return lspManager.restart();
+  }
+  return lspManager.start();
+}
+
+async function promptMissingCli(): Promise<void> {
+  const action = await vscode.window.showWarningMessage(
+    'Nikrun (`nik`) executable was not found. Configure `nikrun.cliPath` or install Nikrun into `~/.nikrun/bin`.',
+    'Open Settings'
+  );
+  if (action === 'Open Settings') {
+    await vscode.commands.executeCommand('workbench.action.openSettings', 'nikrun.cliPath');
+  }
+}
+
+async function executeSdkTask(nikExe: string, sdkArgs: string[], label: string): Promise<void> {
+  const execution = new vscode.ProcessExecution(
+    nikExe,
+    buildGlobalNikArgs(['sdk', ...sdkArgs], false)
+  );
+  const task = new vscode.Task(
+    { type: NIK_SDK_TASK_TYPE, args: sdkArgs },
+    vscode.TaskScope.Workspace,
+    label,
+    'nik',
+    execution,
+    []
+  );
+  task.presentationOptions = {
+    reveal: vscode.TaskRevealKind.Always,
+    panel: vscode.TaskPanelKind.Shared,
+    clear: true
+  };
+  await vscode.tasks.executeTask(task);
+}
 
 function pickHostRemoteEntry(entries: RemoteSdkItem[], version: string): RemoteSdkItem | undefined {
   const verEntries = entries.filter((s) => s.fpcVersion === version);
@@ -43,10 +91,9 @@ function pickHostRemoteEntry(entries: RemoteSdkItem[], version: string): RemoteS
 }
 
 async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string): Promise<void> {
-  if (preselectedVersion) {
-    const term = vscode.window.createTerminal('Nikrun SDK Installer');
-    term.show();
-    term.sendText(`"${nikExe}" sdk install ${preselectedVersion}`);
+  if (preselectedVersion && preselectedVersion.trim().length > 0) {
+    const ver = preselectedVersion.trim();
+    await executeSdkTask(nikExe, ['install', ver], `sdk install ${ver}`);
     return;
   }
 
@@ -100,42 +147,48 @@ async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string)
       return;
     }
 
-    const term = vscode.window.createTerminal('Nikrun SDK Installer');
-    term.show();
-    term.sendText(`"${nikExe}" sdk ${picked.subcommand} ${picked.version}`);
+    await executeSdkTask(
+      nikExe,
+      [picked.subcommand, picked.version],
+      `sdk ${picked.subcommand} ${picked.version}`
+    );
   } catch (err) {
     void vscode.window.showErrorMessage(`Nikrun: Failed to query remote SDK index: ${String(err)}`);
   }
 }
 
+async function installOrBrowseSdk(preselectedVersion?: string): Promise<void> {
+  const nikExe = resolveNikExecutable();
+  if (!nikExe) {
+    await promptMissingCli();
+    return;
+  }
+  await promptInstallSdkFlow(nikExe, preselectedVersion);
+}
+
 async function runUpdateInstalledSdks(): Promise<void> {
   const nikExe = resolveNikExecutable();
   if (!nikExe) {
-    const action = await vscode.window.showWarningMessage(
-      'Nikrun (`nik`) executable was not found. Configure `nikrun.cliPath` or install Nikrun into `~/.nikrun/bin`.',
-      'Open Settings'
-    );
-    if (action === 'Open Settings') {
-      await vscode.commands.executeCommand('workbench.action.openSettings', 'nikrun.cliPath');
-    }
+    await promptMissingCli();
     return;
   }
+  await executeSdkTask(nikExe, ['update'], 'sdk update');
+}
 
-  const term = vscode.window.createTerminal('Nikrun SDK Updater');
-  term.show();
-  term.sendText(`"${nikExe}" sdk update`);
+async function openWorkspaceManifest(): Promise<void> {
+  const rootDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const manifestPath = findWorkspaceManifestPath(rootDir);
+  if (!manifestPath) {
+    return;
+  }
+  const doc = await vscode.workspace.openTextDocument(manifestPath);
+  await vscode.window.showTextDocument(doc);
 }
 
 async function initWorkspaceProject(): Promise<void> {
   const nikExe = resolveNikExecutable();
   if (!nikExe) {
-    const action = await vscode.window.showWarningMessage(
-      'Nikrun (`nik`) executable was not found. Configure `nikrun.cliPath` or install Nikrun into `~/.nikrun/bin`.',
-      'Open Settings'
-    );
-    if (action === 'Open Settings') {
-      await vscode.commands.executeCommand('workbench.action.openSettings', 'nikrun.cliPath');
-    }
+    await promptMissingCli();
     return;
   }
 
@@ -177,125 +230,16 @@ async function initWorkspaceProject(): Promise<void> {
       return;
     }
 
+    await updateWorkspaceContext();
     const doc = await vscode.workspace.openTextDocument(res.manifestPath);
     await vscode.window.showTextDocument(doc);
     await statusBar?.refresh();
-    await lspManager?.restart();
+    await restartOrStartLsp();
     void vscode.window.showInformationMessage(
       `Nikrun: Initialized ${res.kind} '${res.name}' (FPC ${res.fpcVersion}).`
     );
   } catch (err) {
     void vscode.window.showErrorMessage(`Nikrun init failed: ${String(err)}`);
-  }
-}
-
-async function selectOrInstallSdk(): Promise<void> {
-  const nikExe = resolveNikExecutable();
-  if (!nikExe) {
-    const action = await vscode.window.showWarningMessage(
-      'Nikrun (`nik`) executable was not found. Configure `nikrun.cliPath` or install Nikrun into `~/.nikrun/bin`.',
-      'Open Settings'
-    );
-    if (action === 'Open Settings') {
-      await vscode.commands.executeCommand('workbench.action.openSettings', 'nikrun.cliPath');
-    }
-    return;
-  }
-
-  const rootDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-  const manifestPath = findWorkspaceManifestPath(rootDir);
-  const currentFpc = manifestPath ? readManifestFpcVersion(manifestPath) : undefined;
-
-  try {
-    const local = await execNikJson<SdkListResponse>(nikExe, ['sdk', 'list']);
-    const items: Array<
-      vscode.QuickPickItem & { action: 'switch' | 'install' | 'installMissing' | 'updateAll'; version?: string }
-    > = [];
-
-    if (currentFpc && !local.sdks.some((s) => s.fpcVersion === currentFpc)) {
-      items.push({
-        label: `$(cloud-download) Install required FPC ${currentFpc}`,
-        description: 'Configured in workspace nik.yaml',
-        action: 'installMissing',
-        version: currentFpc
-      });
-    }
-
-    const seenVersions = new Set<string>();
-    for (const sdk of local.sdks) {
-      if (seenVersions.has(sdk.fpcVersion)) {
-        continue;
-      }
-      seenVersions.add(sdk.fpcVersion);
-      const isActive = sdk.fpcVersion === currentFpc;
-      const shortSha = formatShortCommit(sdk.gitCommit);
-      items.push({
-        label: `${isActive ? '$(check) ' : ''}FPC ${sdk.fpcVersion}`,
-        description: `${sdk.targetTriplet} · ${shortSha}${isActive ? ' (nik.yaml)' : ''}`,
-        detail: sdk.installPath,
-        action: 'switch',
-        version: sdk.fpcVersion
-      });
-    }
-
-    if (local.sdks.length > 0) {
-      items.push({
-        label: '$(sync) Update installed Free Pascal SDKs',
-        description: 'Check remote builds and run nik sdk update',
-        action: 'updateAll'
-      });
-    }
-
-    items.push({
-      label: '$(cloud-download) Install or browse Free Pascal SDKs...',
-      description: 'Query remote prebuilt Nikrun SDKs (shows commits & updates)',
-      action: 'install'
-    });
-
-    const chosen = await vscode.window.showQuickPick(items, {
-      placeHolder: manifestPath
-        ? 'Select Free Pascal version for nik.yaml, update, or install a new SDK'
-        : 'Install or update a Free Pascal SDK in ~/.nikrun'
-    });
-    if (!chosen) {
-      return;
-    }
-
-    if (chosen.action === 'updateAll') {
-      await runUpdateInstalledSdks();
-      return;
-    }
-
-    if (chosen.action === 'install') {
-      await promptInstallSdkFlow(nikExe);
-      return;
-    }
-
-    if (chosen.action === 'installMissing' && chosen.version) {
-      await promptInstallSdkFlow(nikExe, chosen.version);
-      return;
-    }
-
-    if (chosen.action === 'switch' && chosen.version) {
-      if (!manifestPath) {
-        await initWorkspaceProject();
-        return;
-      }
-
-      if (updateManifestFpcVersion(manifestPath, chosen.version)) {
-        await statusBar?.refresh();
-        await lspManager?.restart();
-        void vscode.window.showInformationMessage(`Nikrun: Updated nik.yaml toolchain.fpc to ${chosen.version}.`);
-      } else {
-        const doc = await vscode.workspace.openTextDocument(manifestPath);
-        await vscode.window.showTextDocument(doc);
-        void vscode.window.showWarningMessage(
-          `Could not locate toolchain.fpc in nik.yaml automatically. Please set 'fpc: ${chosen.version}' under 'toolchain:'.`
-        );
-      }
-    }
-  } catch (err) {
-    void vscode.window.showErrorMessage(`Nikrun SDK selection failed: ${String(err)}`);
   }
 }
 
@@ -310,7 +254,7 @@ async function selectActiveProfile(): Promise<void> {
   }));
 
   const chosen = await vscode.window.showQuickPick(items, {
-    placeHolder: 'Select active nik.yaml profile for builds and nik lsp'
+    placeHolder: 'Select active nik.yaml profile for nik lsp and nik build'
   });
   if (!chosen || chosen.label === current) {
     return;
@@ -321,8 +265,6 @@ async function selectActiveProfile(): Promise<void> {
     : vscode.ConfigurationTarget.Global;
 
   await vscode.workspace.getConfiguration('nikrun').update('profile', chosen.label, targetScope);
-  await statusBar?.refresh();
-  await lspManager?.restart();
 }
 
 async function executeBuildTask(clean: boolean): Promise<void> {
@@ -370,14 +312,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     statusBar,
     vscode.tasks.registerTaskProvider(NikTaskProvider.NikTaskType, taskProvider),
     vscode.commands.registerCommand('nikrun.initProject', initWorkspaceProject),
+    vscode.commands.registerCommand('nikrun.openManifest', openWorkspaceManifest),
     vscode.commands.registerCommand('nikrun.restartLanguageServer', async () => {
       await statusBar?.refresh();
-      const ok = await lspManager?.restart();
+      const ok = await restartOrStartLsp();
       if (ok) {
         void vscode.window.showInformationMessage('Nikrun: Language Server restarted.');
       }
     }),
-    vscode.commands.registerCommand('nikrun.selectSdk', selectOrInstallSdk),
+    vscode.commands.registerCommand('nikrun.installSdk', (preselectedVersion?: unknown) =>
+      installOrBrowseSdk(typeof preselectedVersion === 'string' ? preselectedVersion : undefined)
+    ),
     vscode.commands.registerCommand('nikrun.updateSdks', runUpdateInstalledSdks),
     vscode.commands.registerCommand('nikrun.selectProfile', selectActiveProfile),
     vscode.commands.registerCommand('nikrun.buildProject', () => executeBuildTask(false)),
@@ -385,30 +330,48 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand('nikrun.showOutput', () => lspManager?.showOutput())
   );
 
-  // Refresh status bar on nik.yaml edits; restart LSP if nik.yaml is created/deleted externally
+  // Refresh LanguageStatusItem on nik.yaml edits; restart LSP if nik.yaml is created/deleted externally
   const manifestWatcher = vscode.workspace.createFileSystemWatcher('**/nik.{yaml,yml}');
   manifestWatcher.onDidChange(() => void statusBar?.refresh(), null, context.subscriptions);
   const restartOnCreateOrDelete = async (): Promise<void> => {
+    await updateWorkspaceContext();
     await statusBar?.refresh();
-    if (lspManager?.isRunning) {
-      await lspManager.restart();
-    } else {
-      await lspManager?.start();
-    }
+    await restartOrStartLsp();
   };
   manifestWatcher.onDidCreate(restartOnCreateOrDelete, null, context.subscriptions);
   manifestWatcher.onDidDelete(restartOnCreateOrDelete, null, context.subscriptions);
   context.subscriptions.push(manifestWatcher);
 
   context.subscriptions.push(
+    vscode.workspace.onDidChangeWorkspaceFolders(async () => {
+      await updateWorkspaceContext();
+      await statusBar?.refresh();
+      await restartOrStartLsp();
+    }),
     vscode.workspace.onDidChangeConfiguration(async (e) => {
       if (e.affectsConfiguration('nikrun')) {
         await statusBar?.refresh();
-        await lspManager?.restart();
+        await restartOrStartLsp();
+      }
+    }),
+    vscode.tasks.onDidEndTaskProcess(async (e) => {
+      if (e.exitCode !== 0) {
+        return;
+      }
+      const taskType = e.execution.task.definition.type;
+      if (taskType === NIK_SDK_TASK_TYPE) {
+        await statusBar?.refresh();
+        await restartOrStartLsp();
+      } else if (taskType === NikTaskProvider.NikTaskType && statusBar?.isProjectSdkMissing) {
+        await statusBar.refresh();
+        if (!statusBar.isProjectSdkMissing) {
+          await restartOrStartLsp();
+        }
       }
     })
   );
 
+  await updateWorkspaceContext();
   await statusBar.refresh();
   await lspManager.start();
   void checkInitialOnboarding();

@@ -1,7 +1,7 @@
 {
   "name": "vscode",
   "displayName": "Nikrun — Free Pascal & Object Pascal",
-  "description": "Zero-config Free Pascal & Object Pascal IDE support powered by Nikrun (nik lsp, SDK switcher, nik.yaml schema & build tasks).",
+  "description": "Zero-config Free Pascal & Object Pascal IDE support powered by Nikrun (nik lsp, nik.yaml schema, profile status & instant builds).",
   "version": "0.1.0",
   "publisher": "nikrun",
   "license": "GPL-3.0-or-later",
@@ -98,8 +98,8 @@
         "title": "Nikrun: Restart Language Server (nik lsp)"
       },
       {
-        "command": "nikrun.selectSdk",
-        "title": "Nikrun: Select Project FPC Version or Install SDK"
+        "command": "nikrun.installSdk",
+        "title": "Nikrun: Install Free Pascal SDK (nik sdk install)"
       },
       {
         "command": "nikrun.updateSdks",
@@ -107,7 +107,7 @@
       },
       {
         "command": "nikrun.selectProfile",
-        "title": "Nikrun: Select Active Build Profile"
+        "title": "Nikrun: Select Active Profile"
       },
       {
         "command": "nikrun.buildProject",
@@ -120,6 +120,14 @@
       {
         "command": "nikrun.showOutput",
         "title": "Nikrun: Show Language Server Output"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "nikrun.buildProject",
+        "key": "ctrl+shift+b",
+        "mac": "cmd+shift+b",
+        "when": "nikrun.hasManifest"
       }
     ],
     "taskDefinitions": [

@@ -4,9 +4,9 @@ changelog:
       added:
         - 'Initial release of Nikrun for VS Code (`nikrun.vscode`)'
         - 'Add zero-config `nik lsp` Free Pascal Language Server client with live compiler diagnostics, Document/Workspace Symbols, Go to Definition, PasDoc Hover, Signature Help, and Completion'
-        - 'Add Status Bar Free Pascal SDK version & `nik.yaml` profile switchers, commit-aware SDK update command (`nik sdk update`), and interactive `nik init` project scaffolding'
+        - 'Add native Language Status integration (`Object Pascal` / `nik.yaml` status flyout with active profile switching & missing-SDK warnings), commit-aware SDK install/update commands (`nik sdk install`, `nik sdk update`), and interactive `nik init` project scaffolding'
         - 'Add complete JSON Schema (`schemas/nik-yaml.schema.json`) for `nik.yaml` (`program`, `library`, `package`)'
-        - 'Add Object Pascal TextMate grammar (`&`-escaped identifiers, `.Member` accessors, directives, attributes) and `nik` build task provider'
+        - 'Add Object Pascal TextMate grammar (`&`-escaped identifiers, `.Member` accessors, directives, attributes) and instant zero-dialog `Ctrl+Shift+B` build execution'
         - 'Bundle the extension with `esbuild` and generate CycloneDX JSON SBOMs (`*-sbom.cdx.json`) during builds'
       changed: []
       deprecated: []

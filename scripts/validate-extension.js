@@ -31,6 +31,14 @@ for (const iconId of Object.keys(pkg.contributes?.icons ?? {})) {
   );
 }
 
+const declaredCommands = new Set((pkg.contributes?.commands ?? []).map((c) => c.command));
+for (const kb of pkg.contributes?.keybindings ?? []) {
+  assert.ok(
+    declaredCommands.has(kb.command),
+    `Keybinding '${kb.key}' references undeclared command '${kb.command}'`
+  );
+}
+
 const brandAssets = [
   'images/icon.png',
   'images/file-icon-light.svg',
