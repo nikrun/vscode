@@ -108,10 +108,10 @@ export function resolveNikExecutable(): string | undefined {
     return isExecutableFile(configuredPath) ? configuredPath : undefined;
   }
 
-  // In Extension Development Host (F5), prefer the sibling repo/worktree cli/bin/nik(.exe)
+  // In Extension Development Host (F5), prefer the sibling repo/worktree cli/.nik/bin/nik(.exe)
   // so local development always tests the freshly built CLI binary even if ~/.nikrun/bin/nik is older.
   if (isDevExtensionHost && extPath.length > 0) {
-    const siblingCliBin = path.join(path.dirname(extPath), 'cli', 'bin', exeName);
+    const siblingCliBin = path.join(path.dirname(extPath), 'cli', '.nik', 'bin', exeName);
     if (isExecutableFile(siblingCliBin)) {
       return siblingCliBin;
     }
@@ -123,25 +123,25 @@ export function resolveNikExecutable(): string | undefined {
     return nikHomeBin;
   }
 
-  // 2. Sibling cli/bin/nik(.exe) next to extension or open workspace folders
+  // 2. Sibling cli/.nik/bin/nik(.exe) next to extension or open workspace folders
   if (extPath.length > 0) {
-    const siblingCliBin = path.join(path.dirname(extPath), 'cli', 'bin', exeName);
+    const siblingCliBin = path.join(path.dirname(extPath), 'cli', '.nik', 'bin', exeName);
     if (isExecutableFile(siblingCliBin)) {
       return siblingCliBin;
     }
   }
   for (const folder of vscode.workspace.workspaceFolders ?? []) {
     if (fs.existsSync(path.join(folder.uri.fsPath, 'src', 'nik.pas'))) {
-      const cliRepoBin = path.join(folder.uri.fsPath, 'bin', exeName);
+      const cliRepoBin = path.join(folder.uri.fsPath, '.nik', 'bin', exeName);
       if (isExecutableFile(cliRepoBin)) {
         return cliRepoBin;
       }
     }
-    const localCliBin = path.join(folder.uri.fsPath, 'cli', 'bin', exeName);
+    const localCliBin = path.join(folder.uri.fsPath, 'cli', '.nik', 'bin', exeName);
     if (isExecutableFile(localCliBin)) {
       return localCliBin;
     }
-    const parentCliBin = path.join(path.dirname(folder.uri.fsPath), 'cli', 'bin', exeName);
+    const parentCliBin = path.join(path.dirname(folder.uri.fsPath), 'cli', '.nik', 'bin', exeName);
     if (isExecutableFile(parentCliBin)) {
       return parentCliBin;
     }
