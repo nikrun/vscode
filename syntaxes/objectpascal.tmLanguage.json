@@ -108,7 +108,7 @@
         {
           "name": "string.quoted.single.pascal",
           "begin": "'",
-          "end": "'|$",
+          "end": "'(?!')|$",
           "patterns": [
             {
               "name": "constant.character.escape.pascal",
@@ -117,7 +117,7 @@
           ]
         },
         {
-          "name": "constant.character.numeric.pascal",
+          "name": "string.other.char-code.pascal",
           "match": "#(?:\\$[0-9A-Fa-f]+|\\d+)"
         }
       ]
