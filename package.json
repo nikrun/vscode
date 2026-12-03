@@ -316,7 +316,7 @@
         "nikrun.test.autoRefresh": {
           "type": "boolean",
           "default": true,
-          "description": "Automatically refresh the Test Explorer (`nik test --list`) when test units or `nik.yaml` change."
+          "description": "Automatically refresh the Test Explorer (`nik test --list`) when Pascal sources of the project (test units and the units they use) or `nik.yaml` change."
         }
       }
     }

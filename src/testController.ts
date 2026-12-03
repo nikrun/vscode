@@ -12,7 +12,7 @@ import { errorMessage } from './nikJson';
 import { ManifestGlob, Project } from './projectRoot';
 import { RefreshQueue } from './refreshQueue';
 import { chunkTestRun, runTestChunks } from './testChunks';
-import { isTestUnitFileName } from './testFiles';
+import { affectsTestList } from './testFiles';
 import { planTestRun } from './testPlan';
 import { RunSink, TestMessageData } from './testRunState';
 
@@ -73,10 +73,11 @@ export class NikTestController implements vscode.Disposable {
       )
     );
 
-    // Test units are recognised by name in any letter case (`*.Test.pas` too), like `nik test` does.
+    // Test units and the support units they build on (`*.TestKit.pas`): any Pascal source of the project.
     const unitWatcher = vscode.workspace.createFileSystemWatcher('**/*.{pas,pp}');
     const onUnit = (uri: vscode.Uri): void => {
-      if (isTestUnitFileName(uri.fsPath)) {
+      const dir = this.project()?.dir;
+      if (dir && affectsTestList(uri.fsPath, dir, process.platform)) {
         this.scheduleRefresh();
       }
     };
