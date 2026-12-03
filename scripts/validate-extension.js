@@ -7,8 +7,7 @@ const rootDir = path.resolve(__dirname, '..');
 const jsonAssets = [
   'package.json',
   'language-configuration.json',
-  'syntaxes/objectpascal.tmLanguage.json',
-  'schemas/nik-yaml.schema.json'
+  'syntaxes/objectpascal.tmLanguage.json'
 ];
 
 for (const rel of jsonAssets) {
@@ -59,10 +58,11 @@ assert.strictEqual(
 );
 console.log('[PASS] Verified nik test task definition & settings');
 
-const testOverlay = JSON.parse(fs.readFileSync(path.join(rootDir, 'schemas/nik-yaml.schema.json'), 'utf8')).definitions?.testOverlay;
-assert.ok(testOverlay, 'Schema is missing definitions.testOverlay');
-assert.ok(!('entry' in (testOverlay.properties ?? {})) && !('output' in (testOverlay.properties ?? {})), 'testOverlay must not define entry/output');
-console.log('[PASS] Verified test overlay schema');
+// `nik lsp` is the only source of nik.yaml diagnostics, hover and completion; a bundled JSON
+// schema would add a second, diverging set of diagnostics through the YAML extension.
+assert.ok(!('yamlValidation' in (pkg.contributes ?? {})), 'package.json must not contribute yamlValidation for nik.yaml');
+assert.ok(!fs.existsSync(path.join(rootDir, 'schemas')), 'schemas/ must not exist: nik lsp validates nik.yaml');
+console.log('[PASS] Verified nik.yaml is left to nik lsp (no bundled JSON schema)');
 
 const brandAssets = [
   'images/icon.png',

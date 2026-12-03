@@ -1,7 +1,7 @@
 {
   "name": "vscode",
   "displayName": "Nikrun — Free Pascal & Object Pascal",
-  "description": "Zero-config Free Pascal & Object Pascal IDE support powered by Nikrun (nik lsp, nik.yaml schema, profile status, instant builds & Test Explorer via nik test).",
+  "description": "Zero-config Free Pascal & Object Pascal IDE support powered by Nikrun (nik lsp, nik.yaml intelligence, profile status, instant builds & Test Explorer via nik test).",
   "version": "0.1.0",
   "publisher": "nikrun",
   "license": "GPL-3.0-or-later",
@@ -81,15 +81,6 @@
         "language": "objectpascal",
         "scopeName": "source.pascal.nikrun",
         "path": "./syntaxes/objectpascal.tmLanguage.json"
-      }
-    ],
-    "yamlValidation": [
-      {
-        "fileMatch": [
-          "nik.yaml",
-          "nik.yml"
-        ],
-        "url": "./schemas/nik-yaml.schema.json"
       }
     ],
     "commands": [
