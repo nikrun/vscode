@@ -35,7 +35,7 @@
 - **Instant, Duplicate-Free Builds (`Ctrl+Shift+B`):**
   - Pressing `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS) compiles immediately with the active profile (`nik build --profile <activeProfile>`) with zero extra task-picker dialogs, while delegating *Problems*-panel diagnostics cleanly to `nik lsp` so stale or duplicate markers never accumulate.
 - **Tests (`nik test`):**
-  - Test Explorer integration for Free Pascal & Object Pascal unit tests: Nikrun discovers `*_test.pas` / `*.test.pas` units via `nik test --list --json` (Unit ? Class ? Method, with source locations) and runs them with `nik test --json-stream` using the active profile � including live results, failure locations, captured output, build errors, and `heaptrc` leak reports.
+  - Test Explorer integration for Free Pascal & Object Pascal unit tests: Nikrun discovers `*_test.pas` / `*.test.pas` units via `nik test --list --json` (Unit → Class → Method, with source locations) and runs them with `nik test --json-stream` using the active profile — including live results, failure locations, captured output, build errors, and `heaptrc` leak reports.
   - Commands `Nikrun: Run Tests (nik test)`, `Nikrun: Clean & Run Tests (nik test --clean)`, and `Nikrun: Refresh Tests`, plus a `nik` task (`"command": "test"`, optional `filter`) in the `Test` task group. The tree refreshes automatically when test units or `nik.yaml` change (`nikrun.test.autoRefresh`).
 - **Modern Object Pascal Syntax:**
   - Dedicated TextMate grammar and language configuration for `.pas`, `.pp`, `.lpr`, `.dpr`, and `.inc` files — supporting `&`-escaped identifiers, dotted unit/member names, structured compiler directives, and attributes.
@@ -69,10 +69,19 @@ vscode/
 ├── src/
 │   ├── extension.ts                   # Extension activation & command registration
 │   ├── cli.ts                         # `nik` binary resolution & JSON command execution
+│   ├── nikJson.ts                     # Interpretation of `nik ... --json` responses & failures
 │   ├── lspClient.ts                   # `vscode-languageclient` lifecycle over `nik lsp --stdio`
+│   ├── lspSettings.ts                 # Which settings restart `nik lsp` or refresh the toolchain
+│   ├── crashRestarts.ts               # Restart policy for a crashed `nik lsp`
 │   ├── statusBar.ts                   # Native VS Code Language Status integration (`nik.yaml` FPC & active profile)
-│   ├── taskProvider.ts                # `nik build` / `nik build --clean` task provider
-│   └── version.ts                     # Build/channel version metadata
+│   ├── taskProvider.ts                # `nik build` / `nik test` task provider
+│   ├── testController.ts              # Test Explorer over `nik test --list --json` / `--json-stream`
+│   ├── testFiles.ts                   # Test unit file name rules (auto refresh)
+│   ├── testPlan.ts                    # Test Explorer run request → `nik test` filters
+│   ├── testRunState.ts                # `nik test --json-stream` events → test results
+│   ├── refreshQueue.ts                # Serialized Test Explorer refreshes
+│   ├── version.ts                     # Build/channel version metadata
+│   └── *.test.ts                      # `node:test` unit tests (pure modules, folding markers, TextMate grammar)
 ├── syntaxes/
 │   └── objectpascal.tmLanguage.json   # Modern Object Pascal TextMate grammar
 ├── language-configuration.json        # Brackets, comments, folding & indentation rules

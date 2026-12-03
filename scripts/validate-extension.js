@@ -107,3 +107,9 @@ assert.ok(
   'Bundled dist/extension.js does not contain the Test Explorer controller'
 );
 console.log('[PASS] Verified testController is bundled');
+
+// README.md is the Marketplace page: a replacement character means it was saved with a wrong
+// encoding somewhere and shows up as garbage there.
+const readme = fs.readFileSync(path.join(rootDir, 'README.md'), 'utf8');
+assert.ok(!readme.includes('�'), 'README.md contains U+FFFD replacement characters (broken encoding)');
+console.log('[PASS] Verified README.md encoding');
