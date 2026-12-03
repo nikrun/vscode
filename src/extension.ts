@@ -14,6 +14,7 @@ import {
   resolveNikExecutable,
   SdkListResponse
 } from './cli';
+import { hasDefaultBuildTask } from './buildKey';
 import { NikLspManager } from './lspClient';
 import { settingsImpact } from './lspSettings';
 import { errorMessage } from './nikJson';
@@ -283,6 +284,25 @@ async function executeBuildTask(clean: boolean): Promise<void> {
   await vscode.tasks.executeTask(task);
 }
 
+/** The `tasks` arrays of the user, workspace and folder tasks.json files. */
+function configuredTaskLists(): unknown[] {
+  const workspace = vscode.workspace.getConfiguration('tasks').inspect<unknown>('tasks');
+  const lists: unknown[] = [workspace?.globalValue, workspace?.workspaceValue];
+  for (const folder of vscode.workspace.workspaceFolders ?? []) {
+    lists.push(vscode.workspace.getConfiguration('tasks', folder.uri).inspect<unknown>('tasks')?.workspaceFolderValue);
+  }
+  return lists;
+}
+
+/** Ctrl+Shift+B in a Nikrun project: the user's own default build task wins over `nik build`. */
+async function runBuildKey(): Promise<void> {
+  if (hasDefaultBuildTask(configuredTaskLists())) {
+    await vscode.commands.executeCommand('workbench.action.tasks.build');
+    return;
+  }
+  await executeBuildTask(false);
+}
+
 async function checkInitialOnboarding(): Promise<void> {
   const nikExe = resolveNikExecutable();
   if (!nikExe) {
@@ -333,6 +353,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand('nikrun.selectProfile', selectActiveProfile),
     vscode.commands.registerCommand('nikrun.buildProject', () => executeBuildTask(false)),
     vscode.commands.registerCommand('nikrun.cleanBuildProject', () => executeBuildTask(true)),
+    vscode.commands.registerCommand('nikrun.runBuildTask', runBuildKey),
     vscode.commands.registerCommand('nikrun.runTests', () => testController?.runAll(false)),
     vscode.commands.registerCommand('nikrun.runTestsClean', () => testController?.runAll(true)),
     vscode.commands.registerCommand('nikrun.refreshTests', () => testController?.refresh(true)),

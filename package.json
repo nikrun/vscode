@@ -131,6 +131,10 @@
       {
         "command": "nikrun.openManifest",
         "title": "Nikrun: Open nik.yaml"
+      },
+      {
+        "command": "nikrun.runBuildTask",
+        "title": "Nikrun: Run Build Task"
       }
     ],
     "menus": {
@@ -162,12 +166,16 @@
         {
           "command": "nikrun.openManifest",
           "when": "nikrun.hasManifest"
+        },
+        {
+          "command": "nikrun.runBuildTask",
+          "when": "false"
         }
       ]
     },
     "keybindings": [
       {
-        "command": "nikrun.buildProject",
+        "command": "nikrun.runBuildTask",
         "key": "ctrl+shift+b",
         "mac": "cmd+shift+b",
         "when": "nikrun.hasManifest"

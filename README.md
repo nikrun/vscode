@@ -33,7 +33,7 @@
 - **First-Class `nik.yaml` Authoring:**
   - Native `nik lsp` code intelligence directly inside `nik.yaml` (zero third-party YAML extensions required): attribute `Hover` explanations with exact `ppc*` compiler flag mappings and live SDK/`nik.lock` status, context-aware key/enum/path `Completion`, dynamic `toolchain.fpc` version suggestions combining locally installed SDKs with cached online `index.json` releases, `Document Symbols` outline, and `Go to Definition` into `.pas` entry files and package manifests — checked by the same manifest reader as `nik build`, so the editor never disagrees with the build.
 - **Instant, Duplicate-Free Builds (`Ctrl+Shift+B`):**
-  - Pressing `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS) compiles immediately with the active profile (`nik build --profile <activeProfile>`) with zero extra task-picker dialogs, while delegating *Problems*-panel diagnostics cleanly to `nik lsp` so stale or duplicate markers never accumulate.
+  - Pressing `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS) compiles immediately with the active profile (`nik build --profile <activeProfile>`) with zero extra task-picker dialogs, while delegating *Problems*-panel diagnostics cleanly to `nik lsp` so stale or duplicate markers never accumulate. A default build task of your own (`tasks.json` with `"group": { "kind": "build", "isDefault": true }`) always wins: `Ctrl+Shift+B` then runs it as usual.
 - **Tests (`nik test`):**
   - Test Explorer integration for Free Pascal & Object Pascal unit tests: Nikrun discovers `*_test.pas` / `*.test.pas` units via `nik test --list --json` (Unit → Class → Method, with source locations) and runs them with `nik test --json-stream` using the active profile — including live results, failure locations, captured output, build errors, and `heaptrc` leak reports.
   - Commands `Nikrun: Run Tests (nik test)`, `Nikrun: Clean & Run Tests (nik test --clean)`, and `Nikrun: Refresh Tests`, plus a `nik` task (`"command": "test"`, optional `filter`) in the `Test` task group. The tree refreshes automatically when test units or `nik.yaml` change (`nikrun.test.autoRefresh`).
@@ -71,6 +71,7 @@ vscode/
 │   ├── cli.ts                         # `nik` binary resolution & JSON command execution
 │   ├── nikJson.ts                     # Interpretation of `nik ... --json` responses & failures
 │   ├── nikArgs.ts                     # `nik build` / `nik test` command lines (filters after `--`)
+│   ├── buildKey.ts                    # `Ctrl+Shift+B`: the user's default build task, else `nik build`
 │   ├── lspClient.ts                   # `vscode-languageclient` lifecycle over `nik lsp --stdio`
 │   ├── lspSettings.ts                 # Which settings restart `nik lsp` or refresh the toolchain
 │   ├── crashRestarts.ts               # Restart policy for a crashed `nik lsp`

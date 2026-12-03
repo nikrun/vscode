@@ -64,6 +64,16 @@ for (const entry of pkg.contributes?.menus?.commandPalette ?? []) {
 }
 console.log('[PASS] Verified contributed commands match the sources');
 
+// Ctrl+Shift+B must reach the command that yields to the user's own default build task; binding
+// `nik build` directly would override a default build task configured in tasks.json.
+const buildKeys = (pkg.contributes?.keybindings ?? []).filter((kb) => kb.key === 'ctrl+shift+b');
+assert.deepStrictEqual(
+  buildKeys.map((kb) => kb.command),
+  ['nikrun.runBuildTask'],
+  'ctrl+shift+b must be bound to nikrun.runBuildTask only'
+);
+console.log('[PASS] Verified Ctrl+Shift+B leaves the default build task to the user');
+
 for (const cmd of ['nikrun.runTests','nikrun.runTestsClean', 'nikrun.refreshTests']) {
   assert.ok(declaredCommands.has(cmd), `Missing contributed command '${cmd}'`);
 }
