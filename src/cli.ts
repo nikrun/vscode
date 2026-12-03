@@ -104,11 +104,11 @@ export function buildGlobalNikArgs(subArgs: string[], includeNoColor = true): st
   return args;
 }
 
-export function verifyNikSupportsLsp(nikExe: string): Promise<{ supported: boolean; detail: string }> {
+function verifyNikSubcommand(nikExe: string, subcommand: 'lsp' | 'dap'): Promise<{ supported: boolean; detail: string }> {
   return new Promise((resolve) => {
     cp.execFile(
       nikExe,
-      ['--no-color', 'lsp', '--help'],
+      ['--no-color', subcommand, '--help'],
       { windowsHide: true, timeout: 5000 },
       (err, stdout, stderr) => {
         if (!err) {
@@ -119,6 +119,78 @@ export function verifyNikSupportsLsp(nikExe: string): Promise<{ supported: boole
         resolve({ supported: false, detail: combined });
       }
     );
+  });
+}
+
+export function verifyNikSupportsLsp(nikExe: string): Promise<{ supported: boolean; detail: string }> {
+  return verifyNikSubcommand(nikExe, 'lsp');
+}
+
+export function verifyNikSupportsDap(nikExe: string): Promise<{ supported: boolean; detail: string }> {
+  return verifyNikSubcommand(nikExe, 'dap');
+}
+
+export interface RawNikCommandResult {
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly runError: Error | null;
+  readonly cancelled: boolean;
+}
+
+/** Spawns `nik build --json` and returns raw output so callers can inspect diagnostics or errors. */
+export function runNikBuildRaw(
+  nikExe: string,
+  options: { readonly profile: string; readonly manifest?: string; readonly cwd?: string },
+  token?: vscode.CancellationToken
+): Promise<RawNikCommandResult> {
+  const args = buildGlobalNikArgs(
+    nikCommandArgs('build', {
+      profile: options.profile,
+      manifest: options.manifest,
+      flags: ['--json']
+    })
+  );
+  return new Promise<RawNikCommandResult>((resolve) => {
+    const child = cp.spawn(nikExe, args, { cwd: options.cwd, windowsHide: true });
+    let stdout = '';
+    let stderr = '';
+    let runError: Error | null = null;
+    let cancelled = false;
+    let settled = false;
+
+    const finish = (): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      sub?.dispose();
+      resolve({ stdout, stderr, runError, cancelled });
+    };
+
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk: string) => {
+      stderr += chunk;
+    });
+
+    const sub = token?.onCancellationRequested(() => {
+      cancelled = true;
+      child.kill();
+    });
+
+    child.on('error', (err) => {
+      runError = err;
+      finish();
+    });
+    child.on('close', (code) => {
+      if (code !== 0 && !runError) {
+        runError = new Error(`nik build exited with code ${code ?? 'null'}.`);
+      }
+      finish();
+    });
   });
 }
 

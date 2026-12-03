@@ -12,6 +12,11 @@ import {
   SdkListResponse
 } from './cli';
 import { hasDefaultBuildTask } from './buildKey';
+import { NikDebugType } from './dapConfig';
+import {
+  NikDebugAdapterDescriptorFactory,
+  NikDebugConfigurationProvider
+} from './debugAdapter';
 import { NikLspManager } from './lspClient';
 import { settingsImpact } from './lspSettings';
 import { errorMessage } from './nikJson';
@@ -29,6 +34,7 @@ let lspManager: NikLspManager | undefined;
 let statusBar: NikStatusBar | undefined;
 let testController: NikTestController | undefined;
 let taskProvider: NikTaskProvider | undefined;
+let debugConfigProvider: NikDebugConfigurationProvider | undefined;
 
 function activeProject(): Project | undefined {
   return projectTracker?.active;
@@ -328,20 +334,41 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   context.subscriptions.push(tracker);
   await tracker.rescan();
 
+  const projectLookup = (folder?: string): Project | undefined =>
+    folder ? tracker.projectIn(folder) : tracker.active;
+
   lspManager = new NikLspManager(activeProject);
   statusBar = new NikStatusBar((line) => lspManager?.log(line), activeProject);
-  taskProvider = new NikTaskProvider((folder) => (folder ? tracker.projectIn(folder) : tracker.active));
+  taskProvider = new NikTaskProvider(projectLookup);
   testController = new NikTestController(activeProject);
+  debugConfigProvider = new NikDebugConfigurationProvider(projectLookup, {
+    log: (line) => lspManager?.log(line),
+    onMissingCli: promptMissingCli,
+    onSdkAutoInstalled: async () => {
+      await statusBar?.refresh();
+      await restartOrStartLsp();
+    },
+    showOutput: () => lspManager?.showOutput()
+  });
+  const debugAdapterFactory = new NikDebugAdapterDescriptorFactory((line) => lspManager?.log(line));
 
   context.subscriptions.push(
     lspManager,
     statusBar,
     testController,
     vscode.tasks.registerTaskProvider(NikTaskProvider.NikTaskType, taskProvider),
+    vscode.debug.registerDebugConfigurationProvider(NikDebugType, debugConfigProvider),
+    vscode.debug.registerDebugConfigurationProvider(
+      NikDebugType,
+      debugConfigProvider,
+      vscode.DebugConfigurationProviderTriggerKind.Dynamic
+    ),
+    vscode.debug.registerDebugAdapterDescriptorFactory(NikDebugType, debugAdapterFactory),
     vscode.commands.registerCommand('nikrun.initProject', initWorkspaceProject),
     vscode.commands.registerCommand('nikrun.openManifest', openWorkspaceManifest),
     vscode.commands.registerCommand('nikrun.restartLanguageServer', async () => {
       invalidateNikExecutable();
+      debugConfigProvider?.invalidate();
       await statusBar?.refresh();
       const ok = await restartOrStartLsp();
       if (ok) {
@@ -397,6 +424,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const impact = settingsImpact((section) => e.affectsConfiguration(section));
       if (impact.binary) {
         invalidateNikExecutable();
+        debugConfigProvider?.invalidate();
       }
       if (impact.toolchain) {
         await statusBar?.refresh();

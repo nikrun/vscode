@@ -23,6 +23,7 @@
   },
   "categories": [
     "Programming Languages",
+    "Debuggers",
     "Linters",
     "Other"
   ],
@@ -33,6 +34,9 @@
     "fpc",
     "nikrun",
     "nik",
+    "debug",
+    "debugger",
+    "dap",
     "test",
     "testing",
     "unit test",
@@ -41,7 +45,9 @@
   "activationEvents": [
     "workspaceContains:**/nik.yaml",
     "workspaceContains:**/nik.yml",
-    "onLanguage:objectpascal"
+    "onLanguage:objectpascal",
+    "onDebugDynamicConfigurations:nik",
+    "onDebugResolve:nik"
   ],
   "main": "./dist/extension.js",
   "capabilities": {
@@ -51,7 +57,8 @@
       "restrictedConfigurations": [
         "nikrun.cliPath",
         "nikrun.nikrunHome",
-        "nikrun.lsp.logFile"
+        "nikrun.lsp.logFile",
+        "nikrun.dap.logFile"
       ]
     }
   },
@@ -200,6 +207,106 @@
         "when": "nikrun.hasManifest"
       }
     ],
+    "breakpoints": [
+      {
+        "language": "objectpascal"
+      },
+      {
+        "language": "pascal"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "nik",
+        "label": "Nikrun (Free Pascal)",
+        "languages": [
+          "objectpascal",
+          "pascal"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Optional path to the compiled executable. When omitted, `nik build` resolves the binary from `nik.yaml`."
+              },
+              "profile": {
+                "type": "string",
+                "description": "Named `nik.yaml` profile to build and debug (defaults to the active `nikrun.profile`, e.g. `debug`)."
+              },
+              "manifest": {
+                "type": "string",
+                "description": "Optional path to `nik.yaml` or the project directory."
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": [],
+                "description": "Command-line arguments passed to the debugged program."
+              },
+              "cwd": {
+                "type": "string",
+                "default": "${workspaceFolder}",
+                "description": "Working directory of the debugged program."
+              },
+              "env": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "default": {},
+                "description": "Additional environment variables passed to the debugged program."
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "default": false,
+                "description": "Automatically pause at the program entry point after launching."
+              },
+              "buildBeforeLaunch": {
+                "type": "boolean",
+                "default": true,
+                "description": "Run `nik build` automatically before starting the debug session (defaults to `true` unless `program` is explicitly set without `buildBeforeLaunch`)."
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "nik",
+            "request": "launch",
+            "name": "Debug Nikrun Project",
+            "cwd": "${workspaceFolder}"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Nikrun: Launch Project",
+            "description": "Build the active `nik.yaml` project and launch it under `nik dap`.",
+            "body": {
+              "type": "nik",
+              "request": "launch",
+              "name": "Debug Nikrun Project",
+              "cwd": "${workspaceFolder}"
+            }
+          },
+          {
+            "label": "Nikrun: Launch Executable",
+            "description": "Launch a pre-built Free Pascal executable under `nik dap`.",
+            "body": {
+              "type": "nik",
+              "request": "launch",
+              "name": "Launch Free Pascal Executable",
+              "program": "${workspaceFolder}/.nik/bin/${1:program}",
+              "cwd": "${workspaceFolder}",
+              "buildBeforeLaunch": false
+            }
+          }
+        ]
+      }
+    ],
     "taskDefinitions": [
       {
         "type": "nik",
@@ -290,7 +397,7 @@
         "nikrun.profile": {
           "type": "string",
           "default": "debug",
-          "description": "Active `nik.yaml` profile passed to `nik lsp`, `nik build` and `nik test` (e.g. `debug`, `release`)."
+          "description": "Active `nik.yaml` profile passed to `nik lsp`, `nik build`, `nik test` and `nik dap` (e.g. `debug`, `release`)."
         },
         "nikrun.lsp.enabled": {
           "type": "boolean",
@@ -302,6 +409,12 @@
           "default": "",
           "scope": "machine-overridable",
           "description": "Optional file path passed to `nik lsp --log-file` for JSON-RPC protocol debugging."
+        },
+        "nikrun.dap.logFile": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "description": "Optional file path passed to `nik dap --log-file` for Debug Adapter Protocol and debugger trace logging."
         },
         "nikrun.trace.server": {
           "type": "string",

@@ -119,12 +119,22 @@ const untrusted = pkg.capabilities?.untrustedWorkspaces;
 assert.strictEqual(untrusted?.supported, false, 'capabilities.untrustedWorkspaces.supported must be false');
 assert.ok(typeof untrusted.description === 'string' && untrusted.description.length > 0, 'capabilities.untrustedWorkspaces needs a description');
 const settingProperties = pkg.contributes?.configuration?.properties ?? {};
-for (const key of ['nikrun.cliPath', 'nikrun.nikrunHome', 'nikrun.lsp.logFile']) {
+for (const key of ['nikrun.cliPath', 'nikrun.nikrunHome', 'nikrun.lsp.logFile', 'nikrun.dap.logFile']) {
   assert.ok(settingProperties[key], `Missing setting '${key}'`);
   assert.strictEqual(settingProperties[key].scope, 'machine-overridable', `Setting '${key}' must have scope machine-overridable`);
   assert.ok((untrusted.restrictedConfigurations ?? []).includes(key), `Setting '${key}' must be listed in restrictedConfigurations`);
 }
 console.log('[PASS] Verified the nik binary settings are protected from untrusted workspaces');
+
+const breakpointLanguages = new Set((pkg.contributes?.breakpoints ?? []).map((b) => b.language));
+for (const lang of ['objectpascal', 'pascal']) {
+  assert.ok(breakpointLanguages.has(lang), `Missing contributes.breakpoints entry for '${lang}'`);
+}
+const nikDebugger = (pkg.contributes?.debuggers ?? []).find((d) => d.type === 'nik');
+assert.ok(nikDebugger, "Missing contributes.debuggers entry for type 'nik'");
+assert.ok(nikDebugger.configurationAttributes?.launch, "Debugger 'nik' must declare configurationAttributes.launch");
+assert.ok(Array.isArray(nikDebugger.initialConfigurations) && nikDebugger.initialConfigurations.length > 0, "Debugger 'nik' must declare initialConfigurations");
+console.log('[PASS] Verified nik dap debugger & breakpoint contributions');
 
 for (const cmd of ['nikrun.runTests','nikrun.runTestsClean', 'nikrun.refreshTests']) {
   assert.ok(declaredCommands.has(cmd), `Missing contributed command '${cmd}'`);
@@ -195,6 +205,12 @@ assert.ok(
   'Bundled dist/extension.js does not contain the Test Explorer controller'
 );
 console.log('[PASS] Verified testController is bundled');
+
+assert.ok(
+  bundleSource.includes('registerDebugAdapterDescriptorFactory') && bundleSource.includes('registerDebugConfigurationProvider'),
+  'Bundled dist/extension.js does not register the nik dap debug adapter'
+);
+console.log('[PASS] Verified debugAdapter is bundled');
 
 // README.md is the Marketplace page: a replacement character means it was saved with a wrong
 // encoding somewhere and shows up as garbage there.
