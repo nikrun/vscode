@@ -29,7 +29,7 @@
   - Hierarchical `Document Symbols` (Outline & Breadcrumbs), `Workspace Symbols`, `Go to Definition` deep into local packages and bundled Free Pascal `source/rtl` & `source/packages`, PasDoc `Hover` documentation, `Signature Help`, and `Completion`.
 - **Unobtrusive Language Status & Profile Switching:**
   - Integrates cleanly into VS Code's native `{}` Language Status indicator (shown only when editing Object Pascal files or `nik.yaml`) rather than cluttering the global status bar.
-  - Displays the declarative `nik.yaml` `toolchain.fpc` version (`3.2.2`, `3.2.4`, `3.3.1`), warns automatically when a required SDK is not yet installed in `~/.nikrun`, and lets you switch `debug`, `release`, or custom profiles for both `nik lsp` and `nik build`.
+  - Shows the Free Pascal version, target and SDK build that `nik build` uses with the active profile, as `nik manifest --json` resolves them from `nik.yaml` (including profile and target overrides), offers to install the SDK when it is not yet installed in `~/.nikrun`, and lets you switch between `debug`, `release` and the profiles of `nik.yaml` for both `nik lsp` and `nik build`. A selected profile that `nik.yaml` no longer defines is flagged instead of silently replaced.
 - **First-Class `nik.yaml` Authoring:**
   - Native `nik lsp` code intelligence directly inside `nik.yaml` (zero third-party YAML extensions required): attribute `Hover` explanations with exact `ppc*` compiler flag mappings and live SDK/`nik.lock` status, context-aware key/enum/path `Completion`, dynamic `toolchain.fpc` version suggestions combining locally installed SDKs with cached online `index.json` releases, `Document Symbols` outline, and `Go to Definition` into `.pas` entry files and package manifests — checked by the same manifest reader as `nik build`, so the editor never disagrees with the build.
 - **Instant, Duplicate-Free Builds (`Ctrl+Shift+B`):**
@@ -47,7 +47,7 @@
 
 ## Quick Start
 
-1. **Install the `nik` CLI** in user scope (`~/.nikrun` — no administrator or root rights required). The extension finds it there or on `PATH`; set `nikrun.cliPath` to use another `nik` binary:
+1. **Install the `nik` CLI** (version 0.5.0 or newer, which provides `nik manifest`) in user scope (`~/.nikrun` — no administrator or root rights required). The extension finds it there or on `PATH`; set `nikrun.cliPath` to use another `nik` binary. Running the install command again updates an older `nik`; with a `nik` that is too old, the Language Status says so:
    - **Windows (PowerShell):** `irm https://nikrun.dev/install.ps1 | iex`
    - **Linux & macOS:** `curl -fsSL https://nikrun.dev/install.sh | bash`
 2. **Install a Free Pascal SDK** (or let **Nikrun for VS Code** prompt to install the pinned SDK automatically when opening a project):
@@ -74,6 +74,7 @@ vscode/
 │   ├── cli.ts                         # `nik` JSON command execution & SDK/test response types
 │   ├── nikExecutable.ts               # Where the `nik` binary is looked up (`nikrun.cliPath`, Nikrun home, `PATH`)
 │   ├── nikJson.ts                     # Interpretation of `nik ... --json` responses & failures
+│   ├── manifestInfo.ts                # `nik manifest --json`: profiles, FPC version, target & SDK → Language Status
 │   ├── nikArgs.ts                     # `nik build` / `nik test` command lines (filters after `--`)
 │   ├── buildKey.ts                    # `Ctrl+Shift+B`: the user's default build task, else `nik build`
 │   ├── projectRoot.ts                 # Which `nik.yaml` of the workspace is the active project

@@ -170,6 +170,15 @@ assert.ok(!('yamlValidation' in (pkg.contributes ?? {})), 'package.json must not
 assert.ok(!fs.existsSync(path.join(rootDir, 'schemas')), 'schemas/ must not exist: nik lsp validates nik.yaml');
 console.log('[PASS] Verified nik.yaml is left to nik lsp (no bundled JSON schema)');
 
+// Profiles, Free Pascal version, target and SDK come from `nik manifest --json`, which resolves
+// nik.yaml like `nik build`; the extension reads no file contents itself (heuristics went wrong).
+const srcDir = path.join(rootDir, 'src');
+for (const name of fs.readdirSync(srcDir).filter((n) => n.endsWith('.ts') && !n.endsWith('.test.ts'))) {
+  const source = fs.readFileSync(path.join(srcDir, name), 'utf8');
+  assert.ok(!/\breadFile(Sync)?\s*\(/.test(source), `src/${name} must not read files itself (ask nik manifest --json)`);
+}
+console.log('[PASS] Verified nik.yaml facts come from nik manifest (no file reading in src/)');
+
 const brandAssets = [
   'images/icon.png',
   'images/file-icon-light.svg',

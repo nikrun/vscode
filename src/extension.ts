@@ -1,11 +1,11 @@
 import * as vscode from 'vscode';
 import {
   buildGlobalNikArgs,
-  discoverProfilesFromManifest,
   execNikJson,
   getActiveProfile,
   invalidateNikExecutable,
   InitProjectResponse,
+  queryManifest,
   queryNikHostTarget,
   RemoteSdkListResponse,
   resolveNikExecutable,
@@ -14,6 +14,7 @@ import {
 import { hasDefaultBuildTask } from './buildKey';
 import { NikLspManager } from './lspClient';
 import { settingsImpact } from './lspSettings';
+import { nikLacksManifestCommand, nikTooOldMessage } from './manifestInfo';
 import { errorMessage } from './nikJson';
 import { folderName, ManifestGlob, Project, projectName } from './projectRoot';
 import { ProjectTracker } from './projectTracker';
@@ -210,8 +211,37 @@ async function initWorkspaceProject(): Promise<void> {
   }
 }
 
+/** The profiles of the active project as `nik manifest` lists them; undefined after a reported failure. */
+async function projectProfiles(): Promise<string[] | undefined> {
+  const manifestPath = activeProject()?.manifestPath;
+  if (!manifestPath) {
+    void vscode.window.showInformationMessage('Nikrun: No nik.yaml found in the workspace.');
+    return undefined;
+  }
+  const nikExe = resolveNikExecutable();
+  if (!nikExe) {
+    await promptMissingCli();
+    return undefined;
+  }
+  try {
+    // `debug` always resolves, also when the stored profile is no longer defined in nik.yaml.
+    return (await queryManifest(nikExe, manifestPath, 'debug')).profiles;
+  } catch (err) {
+    const reason = errorMessage(err);
+    void vscode.window.showErrorMessage(
+      nikLacksManifestCommand(reason)
+        ? `Nikrun: ${nikTooOldMessage()}`
+        : `Nikrun: Could not read the profiles of nik.yaml: ${reason}`
+    );
+    return undefined;
+  }
+}
+
 async function selectActiveProfile(): Promise<void> {
-  const profiles = discoverProfilesFromManifest(activeProject()?.manifestPath);
+  const profiles = await projectProfiles();
+  if (!profiles) {
+    return;
+  }
   const current = getActiveProfile();
 
   const items: vscode.QuickPickItem[] = profiles.map((name) => ({

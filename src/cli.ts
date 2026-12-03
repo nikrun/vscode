@@ -1,9 +1,11 @@
 import * as cp from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { nikCommandArgs, NikCommandOptions } from './nikArgs';
 import { findNikExecutable, NikExecutableCache, NikLookup } from './nikExecutable';
+import { ManifestInfo, manifestArgs, parseManifestInfo } from './manifestInfo';
 import { parseNikJson } from './nikJson';
 import { HostTarget, RemoteSdkEntry, sdkHostTarget } from './sdkSelection';
 
@@ -150,6 +152,15 @@ export function execNikJson<T>(nikExe: string, subArgs: string[], cwd?: string):
 }
 
 /**
+ * `nik manifest --json`, run in the project directory, for the manifest `manifestPath` resolved with `profile`: profiles, Free Pascal
+ * version, target and SDK as `nik build` sees them. Rejects like `execNikJson`, also for a `nik`
+ * without `nik manifest` (see `nikLacksManifestCommand`).
+ */
+export async function queryManifest(nikExe: string, manifestPath: string, profile: string): Promise<ManifestInfo> {
+  return parseManifestInfo(await execNikJson<unknown>(nikExe, manifestArgs(profile, manifestPath), path.dirname(manifestPath)));
+}
+
+/**
  * The target `nik sdk install` uses on this machine (see sdkSelection.ts). Asks `nik version --json`
  * for the CPU of the binary; without an answer the extension host's own platform is used.
  */
@@ -289,88 +300,4 @@ export function spawnNikTestStream(
       resolve(code);
     });
   });
-}
-
-/** The profiles of the manifest `manifestFile` (always with `debug` and `release`). */
-export function discoverProfilesFromManifest(manifestFile?: string): string[] {
-  const defaults = ['debug', 'release'];
-  if (!manifestFile) {
-    return defaults;
-  }
-
-  try {
-    const lines = fs.readFileSync(manifestFile, 'utf8').split(/\r?\n/);
-    let profilesIndent = -1;
-    const found = new Set<string>(defaults);
-
-    for (const rawLine of lines) {
-      const stripped = rawLine.replace(/#.*$/, '');
-      if (stripped.trim().length === 0) {
-        continue;
-      }
-      const indentMatch = /^(\s*)([A-Za-z0-9_-]+)\s*:\s*$/.exec(stripped);
-      if (!indentMatch) {
-        if (profilesIndent >= 0) {
-          const curIndent = (/^(\s*)/.exec(stripped)?.[1] ?? '').length;
-          if (curIndent <= profilesIndent) {
-            profilesIndent = -1;
-          }
-        }
-        continue;
-      }
-
-      const indent = indentMatch[1].length;
-      const key = indentMatch[2];
-
-      if (profilesIndent >= 0 && indent <= profilesIndent) {
-        profilesIndent = -1;
-      }
-
-      if (key === 'profiles' && indent >= 2) {
-        profilesIndent = indent;
-        continue;
-      }
-
-      if (profilesIndent >= 0 && indent > profilesIndent && indent <= profilesIndent + 4) {
-        found.add(key);
-      }
-    }
-
-    return Array.from(found);
-  } catch {
-    return defaults;
-  }
-}
-
-export function readManifestFpcVersion(manifestPath: string): string | undefined {
-  try {
-    const lines = fs.readFileSync(manifestPath, 'utf8').split(/\r?\n/);
-    let inToolchain = false;
-    let toolchainIndent = -1;
-
-    for (const rawLine of lines) {
-      const stripped = rawLine.replace(/#.*$/, '');
-      if (stripped.trim().length === 0) {
-        continue;
-      }
-      const curIndent = (/^(\s*)/.exec(stripped)?.[1] ?? '').length;
-      if (inToolchain && curIndent <= toolchainIndent) {
-        inToolchain = false;
-      }
-      if (/^\s*toolchain\s*:\s*$/.test(stripped) && curIndent === 2) {
-        inToolchain = true;
-        toolchainIndent = curIndent;
-        continue;
-      }
-      if (inToolchain) {
-        const fpcMatch = /^\s*fpc\s*:\s*["']?([0-9]+\.[0-9]+\.[0-9]+)["']?\s*$/.exec(stripped);
-        if (fpcMatch) {
-          return fpcMatch[1];
-        }
-      }
-    }
-    return undefined;
-  } catch {
-    return undefined;
-  }
 }

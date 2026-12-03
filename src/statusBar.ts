@@ -1,14 +1,7 @@
 import * as vscode from 'vscode';
-import {
-  execNikJson,
-  getActiveProfile,
-  readManifestFpcVersion,
-  resolveNikExecutable,
-  SdkListResponse
-} from './cli';
-import { errorMessage } from './nikJson';
+import { getActiveProfile, queryManifest, resolveNikExecutable } from './cli';
+import { queryToolchainStatus, StatusCommand, ToolchainStatus } from './manifestInfo';
 import { Project, projectLocation } from './projectRoot';
-import { formatShortCommit } from './sdkSelection';
 
 const NIKRUN_LANGUAGE_SELECTOR: vscode.DocumentSelector = [
   { language: 'objectpascal' },
@@ -129,70 +122,36 @@ export class NikStatusBar implements vscode.Disposable {
       tooltip: 'Select active nik.yaml profile for nik lsp and nik build'
     };
 
-    const configuredFpc = readManifestFpcVersion(manifestPath);
-
     this.toolchainItem.busy = true;
-    try {
-      const sdkList = await execNikJson<SdkListResponse>(nikExe, ['sdk', 'list']);
-      if (seq !== this.refreshSeq) {
-        return;
-      }
-
-      this.toolchainItem.busy = false;
-
-      if (!configuredFpc) {
-        this.missingSdk = false;
-        this.toolchainItem.severity = vscode.LanguageStatusSeverity.Warning;
-        this.toolchainItem.text = 'FPC: Missing toolchain.fpc';
-        this.toolchainItem.detail = 'Set toolchain.fpc in nik.yaml';
-        this.toolchainItem.command = {
-          title: 'Open nik.yaml',
-          command: 'nikrun.openManifest',
-          tooltip: 'Open workspace nik.yaml'
-        };
-        return;
-      }
-
-      const match = sdkList.sdks.find((s) => s.fpcVersion === configuredFpc);
-      if (match) {
-        this.missingSdk = false;
-        this.toolchainItem.severity = vscode.LanguageStatusSeverity.Information;
-        this.toolchainItem.text = `$(nikrun-icon) FPC ${match.fpcVersion}`;
-        this.toolchainItem.detail = `${match.targetTriplet} · ${formatShortCommit(match.gitCommit)} (nik.yaml)`;
-        this.toolchainItem.command = {
-          title: 'Open nik.yaml',
-          command: 'nikrun.openManifest',
-          tooltip: 'Open workspace nik.yaml'
-        };
-      } else {
-        this.missingSdk = true;
-        this.toolchainItem.severity = vscode.LanguageStatusSeverity.Warning;
-        this.toolchainItem.text = `FPC ${configuredFpc} not installed`;
-        this.toolchainItem.detail = 'Required by nik.yaml for nik lsp';
-        this.toolchainItem.command = {
-          title: 'Install SDK',
-          command: 'nikrun.installSdk',
-          arguments: [configuredFpc],
-          tooltip: `Install Free Pascal ${configuredFpc} into ~/.nikrun`
-        };
-      }
-    } catch (err) {
-      if (seq !== this.refreshSeq) {
-        return;
-      }
-      const reason = errorMessage(err);
-      this.log(`[Nikrun] SDK check failed (nik sdk list): ${reason}`);
-      this.missingSdk = false;
-      this.toolchainItem.busy = false;
-      this.toolchainItem.severity = vscode.LanguageStatusSeverity.Error;
-      this.toolchainItem.text = 'FPC: SDK check failed';
-      this.toolchainItem.detail = reason;
-      this.toolchainItem.command = {
-        title: 'Show Output',
-        command: 'nikrun.showOutput',
-        tooltip: 'Open Nikrun Language Server output channel'
-      };
+    const status = await queryToolchainStatus(
+      (name) => queryManifest(nikExe, manifestPath, name),
+      profile
+    );
+    if (seq !== this.refreshSeq) {
+      return;
     }
+    if (status.problem) {
+      this.log(`[Nikrun] nik manifest failed for ${manifestPath} (profile ${profile}): ${status.problem}`);
+    }
+    this.missingSdk = status.sdkMissing;
+    if (status.undefinedProfile) {
+      profItem.severity = vscode.LanguageStatusSeverity.Warning;
+      profItem.text = `Profile: ${profile} (not in nik.yaml)`;
+    }
+    this.showToolchain(status);
+  }
+
+  private showToolchain(status: ToolchainStatus): void {
+    const severities: Record<ToolchainStatus['severity'], vscode.LanguageStatusSeverity> = {
+      information: vscode.LanguageStatusSeverity.Information,
+      warning: vscode.LanguageStatusSeverity.Warning,
+      error: vscode.LanguageStatusSeverity.Error
+    };
+    this.toolchainItem.busy = false;
+    this.toolchainItem.severity = severities[status.severity];
+    this.toolchainItem.text = status.text;
+    this.toolchainItem.detail = status.detail;
+    this.toolchainItem.command = toVscodeCommand(status.command);
   }
 
   public dispose(): void {
@@ -200,4 +159,13 @@ export class NikStatusBar implements vscode.Disposable {
     this.clearProfileItem();
     this.updateProjectItem(undefined);
   }
+}
+
+function toVscodeCommand(command: StatusCommand): vscode.Command {
+  return {
+    title: command.title,
+    command: command.command,
+    tooltip: command.tooltip,
+    arguments: command.url ? [vscode.Uri.parse(command.url)] : command.arguments
+  };
 }
