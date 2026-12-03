@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { parseNikJson } from './nikJson';
 
 export interface InstalledSdkItem {
   sdkId: string;
@@ -55,7 +56,6 @@ export interface InitProjectResponse {
   usedTemplate: boolean;
   templatePath: string | null;
   createdFiles: string[];
-  error?: string;
 }
 
 export interface RemoteSdkListResponse {
@@ -191,8 +191,13 @@ export function verifyNikSupportsLsp(nikExe: string): Promise<{ supported: boole
   });
 }
 
+/**
+ * Runs `nik <subArgs> --json` and resolves with the parsed response. Rejects with a
+ * `NikCommandError` when the process fails without JSON or when `nik` reports `success: false`.
+ */
 export function execNikJson<T>(nikExe: string, subArgs: string[], cwd?: string): Promise<T> {
   const fullArgs = buildGlobalNikArgs([...subArgs, '--json']);
+  const command = `nik ${subArgs.join(' ')}`;
   return new Promise<T>((resolve, reject) => {
     cp.execFile(
       nikExe,
@@ -203,21 +208,10 @@ export function execNikJson<T>(nikExe: string, subArgs: string[], cwd?: string):
         maxBuffer: 16 * 1024 * 1024
       },
       (err, stdout, stderr) => {
-        const trimmed = stdout.trim();
-        if (err && trimmed.length === 0) {
-          reject(new Error(stderr.trim() || err.message));
-          return;
-        }
         try {
-          resolve(JSON.parse(trimmed) as T);
+          resolve(parseNikJson<T>(stdout, stderr, err, command));
         } catch (parseErr) {
-          reject(
-            new Error(
-              `Failed to parse JSON from '${path.basename(nikExe)} ${subArgs.join(' ')}': ${
-                stderr.trim() || String(parseErr)
-              }`
-            )
-          );
+          reject(parseErr);
         }
       }
     );
@@ -245,7 +239,6 @@ export interface TestListResponse {
   project?: { kind: string; name: string; manifestPath: string; projectDir: string };
   warnings?: TestWarning[];
   tests: TestListItem[];
-  error?: string;
 }
 
 export interface TestBuildDiagnostic {

@@ -15,6 +15,7 @@ import {
   SdkListResponse
 } from './cli';
 import { NikLspManager } from './lspClient';
+import { errorMessage } from './nikJson';
 import { NikStatusBar } from './statusBar';
 import { NikTaskProvider } from './taskProvider';
 import { NikTestController } from './testController';
@@ -155,7 +156,7 @@ async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string)
       `sdk ${picked.subcommand} ${picked.version}`
     );
   } catch (err) {
-    void vscode.window.showErrorMessage(`Nikrun: Failed to query remote SDK index: ${String(err)}`);
+    void vscode.window.showErrorMessage(`Nikrun: Failed to query remote SDK index: ${errorMessage(err)}`);
   }
 }
 
@@ -227,11 +228,6 @@ async function initWorkspaceProject(): Promise<void> {
 
   try {
     const res = await execNikJson<InitProjectResponse>(nikExe, ['init', chosenKind.flag], rootDir);
-    if (!res.success) {
-      void vscode.window.showErrorMessage(`Nikrun init failed: ${res.error ?? 'Unknown error'}`);
-      return;
-    }
-
     await updateWorkspaceContext();
     const doc = await vscode.workspace.openTextDocument(res.manifestPath);
     await vscode.window.showTextDocument(doc);
@@ -241,7 +237,7 @@ async function initWorkspaceProject(): Promise<void> {
       `Nikrun: Initialized ${res.kind} '${res.name}' (FPC ${res.fpcVersion}).`
     );
   } catch (err) {
-    void vscode.window.showErrorMessage(`Nikrun init failed: ${String(err)}`);
+    void vscode.window.showErrorMessage(`Nikrun init failed: ${errorMessage(err)}`);
   }
 }
 
@@ -298,15 +294,16 @@ async function checkInitialOnboarding(): Promise<void> {
         await promptInstallSdkFlow(nikExe);
       }
     }
-  } catch {
-    // Ignore silent background onboarding check failure
+  } catch (err) {
+    // A background check: no notification, but the reason stays visible in the output channel
+    lspManager?.log(`[Nikrun] SDK onboarding check failed (nik sdk list): ${errorMessage(err)}`);
   }
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   initCliContext(context);
   lspManager = new NikLspManager();
-  statusBar = new NikStatusBar();
+  statusBar = new NikStatusBar((line) => lspManager?.log(line));
   const taskProvider = new NikTaskProvider();
   testController = new NikTestController();
 
@@ -337,12 +334,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand('nikrun.showOutput', () => lspManager?.showOutput())
   );
 
-  // Refresh LanguageStatusItem on nik.yaml edits; restart LSP if nik.yaml is created/deleted externally
+  // Refresh LanguageStatusItem on nik.yaml edits; restart LSP if nik.yaml is created/deleted externally.
+  // The Test Explorer watches nik.yaml itself and honours nikrun.test.autoRefresh.
   const manifestWatcher = vscode.workspace.createFileSystemWatcher('**/nik.{yaml,yml}');
   manifestWatcher.onDidChange(
     () => {
       void statusBar?.refresh();
-      testController?.scheduleRefresh(true);
     },
     null,
     context.subscriptions
@@ -350,7 +347,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const restartOnCreateOrDelete = async (): Promise<void> => {
     await updateWorkspaceContext();
     await statusBar?.refresh();
-    testController?.scheduleRefresh(true);
     await restartOrStartLsp();
   };
   manifestWatcher.onDidCreate(restartOnCreateOrDelete, null, context.subscriptions);

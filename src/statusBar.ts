@@ -8,6 +8,7 @@ import {
   resolveNikExecutable,
   SdkListResponse
 } from './cli';
+import { errorMessage } from './nikJson';
 
 const NIKRUN_LANGUAGE_SELECTOR: vscode.DocumentSelector = [
   { language: 'objectpascal' },
@@ -23,7 +24,7 @@ export class NikStatusBar implements vscode.Disposable {
   private refreshSeq = 0;
   private missingSdk = false;
 
-  constructor() {
+  constructor(private readonly log: (line: string) => void) {
     this.toolchainItem = vscode.languages.createLanguageStatusItem(
       'nikrun.toolchain',
       NIKRUN_LANGUAGE_SELECTOR
@@ -145,15 +146,17 @@ export class NikStatusBar implements vscode.Disposable {
           tooltip: `Install Free Pascal ${configuredFpc} into ~/.nikrun`
         };
       }
-    } catch {
+    } catch (err) {
       if (seq !== this.refreshSeq) {
         return;
       }
+      const reason = errorMessage(err);
+      this.log(`[Nikrun] SDK check failed (nik sdk list): ${reason}`);
       this.missingSdk = false;
       this.toolchainItem.busy = false;
       this.toolchainItem.severity = vscode.LanguageStatusSeverity.Error;
       this.toolchainItem.text = 'FPC: SDK check failed';
-      this.toolchainItem.detail = 'Failed to query nik sdk list --json';
+      this.toolchainItem.detail = reason;
       this.toolchainItem.command = {
         title: 'Show Output',
         command: 'nikrun.showOutput',

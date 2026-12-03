@@ -11,6 +11,9 @@ changelog:
         - 'Bundle the extension with `esbuild` and generate CycloneDX JSON SBOMs (`*-sbom.cdx.json`) during builds'
       changed: []
       deprecated: []
-      fixed: []
+      fixed:
+        - 'Fix the Test Explorer: tests of an excluded (for example hidden) class or unit no longer run, runs with exclusions pass a few unit and class filters to `nik test` instead of one argument per test, tests that `nik test` reports as not run are shown as errored instead of skipped, a failed run whose tests all passed (memory leak, runner exit code, timeout) is reported instead of looking green or blaming the first unit, an error after a successful build (such as a filter without match) is shown as such and no longer turns passed tests into “Build failed”, test results match test ids regardless of letter case, and the test tree is listed with the active profile like the run'
+        - 'Refresh the Test Explorer when test units named in any letter case change (such as `Pascaline.Term.Test.pas`), list the tests again when a change arrives during a running refresh, and honour `nikrun.test.autoRefresh` for `nik.yaml` changes'
+        - 'Show the error message of `nik` when `nik sdk list` fails (for example without network) instead of a script error or a bare “SDK check failed”, and write it to the Nikrun output channel'
       removed: []
       security: []

@@ -272,7 +272,8 @@
     "bundle:dev": "node scripts/bundle.js",
     "compile": "npm run sync-brand && tsc -p ./ && npm run bundle:dev",
     "watch": "npm run sync-brand && node scripts/bundle.js --watch",
-    "test": "npm run clean && npm run compile && node scripts/validate-extension.js"
+    "unit": "node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 \"out/*.test.js\"",
+    "test": "npm run clean && npm run compile && npm run unit && node scripts/validate-extension.js"
   },
   "dependencies": {
     "vscode-languageclient": "^9.0.1"

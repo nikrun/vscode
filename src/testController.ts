@@ -4,11 +4,14 @@ import {
   getActiveProfile,
   resolveNikExecutable,
   spawnNikTestStream,
-  TestBuildDiagnostic,
   TestListItem,
-  TestListResponse,
-  TestStreamEvent
+  TestListResponse
 } from './cli';
+import { errorMessage } from './nikJson';
+import { RefreshQueue } from './refreshQueue';
+import { isTestUnitFileName } from './testFiles';
+import { planTestRun } from './testPlan';
+import { RunSink, TestMessageData, TestRunTracker } from './testRunState';
 
 const REFRESH_THROTTLE_MS = 300;
 
@@ -25,24 +28,30 @@ function lineToPosition(line: number | undefined): vscode.Position {
   return new vscode.Position(zeroBased, 0);
 }
 
-function formatDiagnostics(diagnostics: TestBuildDiagnostic[] | undefined): string {
-  if (!diagnostics || diagnostics.length === 0) {
-    return '';
+function toTestMessage(data: TestMessageData): vscode.TestMessage {
+  const message = new vscode.TestMessage(data.text);
+  if (data.file) {
+    message.location = new vscode.Location(vscode.Uri.file(data.file), lineToPosition(data.line));
   }
-  return diagnostics
-    .filter((d) => d.severity === 'error' || d.severity === 'fatal')
-    .map((d) => {
-      const where = d.file ? `${d.file}(${d.line},${d.column}): ` : '';
-      return `${where}${d.severity}: ${d.message}`;
-    })
-    .join('\n');
+  return message;
+}
+
+function runSink(run: vscode.TestRun): RunSink<vscode.TestItem> {
+  return {
+    started: (item) => run.started(item),
+    passed: (item, durationMs) => run.passed(item, durationMs),
+    failed: (item, message, durationMs) => run.failed(item, toTestMessage(message), durationMs),
+    errored: (item, message, durationMs) => run.errored(item, toTestMessage(message), durationMs),
+    skipped: (item) => run.skipped(item),
+    output: (text, item) => run.appendOutput(toCrLf(text), undefined, item)
+  };
 }
 
 export class NikTestController implements vscode.Disposable {
   private readonly controller: vscode.TestController;
   private readonly disposables: vscode.Disposable[] = [];
+  private readonly refreshQueue = new RefreshQueue((manual) => this.doRefresh(manual));
   private refreshTimer: NodeJS.Timeout | undefined;
-  private refreshing: Promise<void> | undefined;
 
   constructor() {
     this.controller = vscode.tests.createTestController('nikrun', 'Nikrun');
@@ -64,15 +73,22 @@ export class NikTestController implements vscode.Disposable {
       )
     );
 
-    const watchers = [
-      vscode.workspace.createFileSystemWatcher('**/*_test.{pas,pp}'),
-      vscode.workspace.createFileSystemWatcher('**/*.test.{pas,pp}'),
-      vscode.workspace.createFileSystemWatcher('**/nik.{yaml,yml}')
-    ];
-    for (const watcher of watchers) {
-      watcher.onDidCreate(() => this.scheduleRefresh(), null, this.disposables);
-      watcher.onDidChange(() => this.scheduleRefresh(), null, this.disposables);
-      watcher.onDidDelete(() => this.scheduleRefresh(), null, this.disposables);
+    // Test units are recognised by name in any letter case (`*.Test.pas` too), like `nik test` does.
+    const unitWatcher = vscode.workspace.createFileSystemWatcher('**/*.{pas,pp}');
+    const onUnit = (uri: vscode.Uri): void => {
+      if (isTestUnitFileName(uri.fsPath)) {
+        this.scheduleRefresh();
+      }
+    };
+    const manifestWatcher = vscode.workspace.createFileSystemWatcher('**/nik.{yaml,yml}');
+    const onManifest = (): void => this.scheduleRefresh();
+    for (const [watcher, handler] of [
+      [unitWatcher, onUnit],
+      [manifestWatcher, onManifest]
+    ] as const) {
+      watcher.onDidCreate(handler, null, this.disposables);
+      watcher.onDidChange(handler, null, this.disposables);
+      watcher.onDidDelete(handler, null, this.disposables);
       this.disposables.push(watcher);
     }
 
@@ -88,7 +104,7 @@ export class NikTestController implements vscode.Disposable {
     }
   }
 
-  /** Throttled refresh, honouring `nikrun.test.autoRefresh`. */
+  /** Throttled refresh, honouring `nikrun.test.autoRefresh` unless forced. */
   public scheduleRefresh(force = false): void {
     if (!force) {
       const auto = vscode.workspace
@@ -107,13 +123,9 @@ export class NikTestController implements vscode.Disposable {
     }, REFRESH_THROTTLE_MS);
   }
 
+  /** Lists the tests again; a request during a running refresh is followed by one more. */
   public refresh(manual: boolean): Promise<void> {
-    if (!this.refreshing) {
-      this.refreshing = this.doRefresh(manual).finally(() => {
-        this.refreshing = undefined;
-      });
-    }
-    return this.refreshing;
+    return this.refreshQueue.request(manual);
   }
 
   private async doRefresh(manual: boolean): Promise<void> {
@@ -124,21 +136,17 @@ export class NikTestController implements vscode.Disposable {
       return;
     }
     try {
-      const res = await execNikJson<TestListResponse>(nikExe, ['test', '--list'], cwd);
-      if (!res.success) {
-        this.controller.items.replace([]);
-        if (manual) {
-          void vscode.window.showWarningMessage(
-            `Nikrun: nik test --list failed: ${res.error ?? 'unknown error'}`
-          );
-        }
-        return;
-      }
+      // Same profile as the run: profiles may change `entry` or `unitPaths`, and so the tests.
+      const res = await execNikJson<TestListResponse>(
+        nikExe,
+        ['test', '--list', '--profile', getActiveProfile()],
+        cwd
+      );
       this.populate(res.tests ?? []);
     } catch (err) {
       this.controller.items.replace([]);
       if (manual) {
-        void vscode.window.showWarningMessage(`Nikrun: nik test --list failed: ${String(err)}`);
+        void vscode.window.showWarningMessage(`Nikrun: nik test --list failed: ${errorMessage(err)}`);
       }
     }
   }
@@ -183,214 +191,78 @@ export class NikTestController implements vscode.Disposable {
     }
   }
 
-  private collectLeaves(item: vscode.TestItem, out: Map<string, vscode.TestItem>): void {
-    if (item.children.size === 0) {
-      out.set(item.id, item);
-      return;
-    }
-    item.children.forEach((child) => this.collectLeaves(child, out));
-  }
-
   private async runHandler(
     request: vscode.TestRunRequest,
     token: vscode.CancellationToken,
     clean: boolean
   ): Promise<void> {
     const run = this.controller.createTestRun(request);
+    let runFailure: string | undefined;
     try {
-      await this.execute(run, request, token, clean);
+      runFailure = await this.execute(run, request, token, clean);
     } finally {
       run.end();
     }
+    if (runFailure) {
+      const choice = await vscode.window.showErrorMessage(`Nikrun: ${runFailure}`, 'Show Output');
+      if (choice === 'Show Output') {
+        await vscode.commands.executeCommand('testing.showMostRecentOutput');
+      }
+    }
   }
 
+  /** Runs the request; returns a message when the run failed without a failing test. */
   private async execute(
     run: vscode.TestRun,
     request: vscode.TestRunRequest,
     token: vscode.CancellationToken,
     clean: boolean
-  ): Promise<void> {
-    const excluded = new Set((request.exclude ?? []).map((i) => i.id));
+  ): Promise<string | undefined> {
+    const roots: vscode.TestItem[] = [];
+    this.controller.items.forEach((item) => roots.push(item));
+    const plan = planTestRun(roots, request.include, request.exclude);
 
-    // Requested roots (everything when no include list is given).
-    const allRoots: vscode.TestItem[] = [];
-    this.controller.items.forEach((i) => allRoots.push(i));
-    const runAll = !request.include || request.include.length === 0;
-    let requested = runAll ? allRoots : [...request.include!];
-    requested = requested.filter((i) => !excluded.has(i.id));
-
-    // Drop items whose ancestor is also requested.
-    const requestedIds = new Set(requested.map((i) => i.id));
-    requested = requested.filter((i) => {
-      for (let p = i.parent; p; p = p.parent) {
-        if (requestedIds.has(p.id)) {
-          return false;
-        }
-      }
-      return true;
-    });
-
-    const leaves = new Map<string, vscode.TestItem>();
-    for (const item of requested) {
-      this.collectLeaves(item, leaves);
-    }
-    for (const id of excluded) {
-      leaves.delete(id);
+    if (!plan.runsEverything && plan.filters.length === 0) {
+      return undefined; // everything requested is excluded
     }
 
     const nikExe = resolveNikExecutable();
-    const cwd = workspaceRoot();
     if (!nikExe) {
       run.appendOutput('Nikrun: `nik` executable was not found. Configure `nikrun.cliPath`.\r\n');
-      for (const leaf of leaves.values()) {
+      for (const leaf of plan.leaves.values()) {
         run.errored(leaf, new vscode.TestMessage('`nik` executable was not found.'));
       }
-      return;
+      return undefined;
     }
 
-    for (const leaf of leaves.values()) {
+    for (const leaf of plan.leaves.values()) {
       run.enqueued(leaf);
     }
 
-    // Lookup by id: leaves plus their ancestors (for unit/class level output).
-    const done = new Set<string>();
-    const useFilter = !runAll && excluded.size === 0;
     const subArgs: string[] = ['--profile', getActiveProfile()];
     if (clean) {
       subArgs.push('--clean');
     }
-    if (useFilter) {
-      subArgs.push(...requested.map((i) => i.id));
-    } else if (excluded.size > 0) {
-      // Excluded items present: filter on the remaining individual leaves.
-      subArgs.push(...Array.from(leaves.keys()));
-    }
+    subArgs.push(...plan.filters);
 
-    let summaryReceived = false;
-    let buildFailed = false;
-    let stderrText = '';
-
-    const failLeaf = (item: vscode.TestItem, ev: Extract<TestStreamEvent, { event: 'fail' }>): void => {
-      const message = new vscode.TestMessage(
-        [ev.exception, ev.message].filter((s) => s && s.length > 0).join(': ') || 'Test failed'
-      );
-      if (ev.file) {
-        message.location = new vscode.Location(vscode.Uri.file(ev.file), lineToPosition(ev.line));
-      }
-      if (ev.kind === 'error') {
-        run.errored(item, message, ev.durationMs);
-      } else {
-        run.failed(item, message, ev.durationMs);
-      }
-    };
-
-    const onEvent = (ev: TestStreamEvent): void => {
-      switch (ev.event) {
-        case 'build': {
-          if (!ev.success) {
-            buildFailed = true;
-            const text = formatDiagnostics(ev.diagnostics);
-            const msg = new vscode.TestMessage(
-              text.length > 0 ? `Build failed:\n${text}` : 'Build failed.'
-            );
-            run.appendOutput(toCrLf(`${msg.message}\n`));
-            for (const leaf of leaves.values()) {
-              run.errored(leaf, msg);
-              done.add(leaf.id);
-            }
-          }
-          break;
-        }
-        case 'start': {
-          const item = leaves.get(ev.id);
-          if (item) {
-            run.started(item);
-          }
-          break;
-        }
-        case 'output': {
-          const item = ev.id ? leaves.get(ev.id) : undefined;
-          run.appendOutput(toCrLf(ev.text), undefined, item);
-          break;
-        }
-        case 'pass': {
-          const item = leaves.get(ev.id);
-          if (item) {
-            run.passed(item, ev.durationMs);
-            done.add(item.id);
-          }
-          break;
-        }
-        case 'fail': {
-          const item = leaves.get(ev.id);
-          if (item) {
-            failLeaf(item, ev);
-            done.add(item.id);
-          }
-          break;
-        }
-        case 'ignore': {
-          const item = leaves.get(ev.id);
-          if (item) {
-            run.skipped(item);
-            done.add(item.id);
-            if (ev.message) {
-              run.appendOutput(toCrLf(`${ev.id}: ignored: ${ev.message}\n`), undefined, item);
-            }
-          }
-          break;
-        }
-        case 'summary': {
-          summaryReceived = true;
-          const leaked = ev.leaks?.unfreedBlocks ?? 0;
-          if (leaked > 0 && !buildFailed) {
-            const msg = new vscode.TestMessage(
-              `Memory leak detected: ${leaked} unfreed memory block(s) (heaptrc).`
-            );
-            const root = requested[0];
-            if (root) {
-              run.errored(root, msg);
-            }
-            run.appendOutput(toCrLf(`${msg.message}\n`));
-          }
-          if (ev.error) {
-            run.appendOutput(toCrLf(`nik test: ${ev.error}\n`));
-          }
-          break;
-        }
-      }
-    };
-
+    const tracker = new TestRunTracker(plan.leaves, runSink(run));
     let exitCode: number | null = null;
+    let stderr = '';
     try {
-      exitCode = await spawnNikTestStream(nikExe, subArgs, cwd, onEvent, token, (text) => {
-        stderrText += text;
-      });
+      exitCode = await spawnNikTestStream(
+        nikExe,
+        subArgs,
+        workspaceRoot(),
+        (ev) => tracker.handle(ev),
+        token,
+        (text) => {
+          stderr += text;
+        }
+      );
     } catch (err) {
-      stderrText += String(err);
+      stderr += errorMessage(err);
     }
 
-    if (stderrText.trim().length > 0) {
-      run.appendOutput(toCrLf(stderrText.endsWith('\n') ? stderrText : `${stderrText}\n`));
-    }
-
-    if (token.isCancellationRequested) {
-      return;
-    }
-    for (const leaf of leaves.values()) {
-      if (done.has(leaf.id)) {
-        continue;
-      }
-      if (summaryReceived && exitCode !== null && !buildFailed) {
-        run.skipped(leaf);
-      } else {
-        run.errored(
-          leaf,
-          new vscode.TestMessage(
-            stderrText.trim() || `nik test terminated unexpectedly (exit code ${exitCode}).`
-          )
-        );
-      }
-    }
+    return tracker.finish({ exitCode, stderr, cancelled: token.isCancellationRequested });
   }
 }

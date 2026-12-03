@@ -35,6 +35,11 @@ export class NikLspManager implements vscode.Disposable {
     this.outputChannel.show(true);
   }
 
+  /** Writes a line to the Nikrun output channel (also used outside the language server). */
+  public log(line: string): void {
+    this.outputChannel.appendLine(line);
+  }
+
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
     const next = this.lifecycleChain.then(operation, operation);
     this.lifecycleChain = next.then(
