@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import {
   execNikJson,
   getActiveProfile,
+  nikTestStreamArgs,
   resolveNikExecutable,
   spawnNikTestStream,
   TestListItem,
@@ -10,9 +11,10 @@ import {
 import { errorMessage } from './nikJson';
 import { ManifestGlob, Project } from './projectRoot';
 import { RefreshQueue } from './refreshQueue';
+import { chunkTestRun, runTestChunks } from './testChunks';
 import { isTestUnitFileName } from './testFiles';
 import { planTestRun } from './testPlan';
-import { RunSink, TestMessageData, TestRunTracker } from './testRunState';
+import { RunSink, TestMessageData } from './testRunState';
 
 const REFRESH_THROTTLE_MS = 300;
 
@@ -242,25 +244,29 @@ export class NikTestController implements vscode.Disposable {
       run.enqueued(leaf);
     }
 
-
-    const tracker = new TestRunTracker(plan.leaves, runSink(run));
-    let exitCode: number | null = null;
-    let stderr = '';
-    try {
-      exitCode = await spawnNikTestStream(
-        nikExe,
-        { profile: getActiveProfile(), clean, filters: plan.filters },
-        projectDir,
-        (ev) => tracker.handle(ev),
-        token,
-        (text) => {
-          stderr += text;
-        }
-      );
-    } catch (err) {
-      stderr += errorMessage(err);
-    }
-
-    return tracker.finish({ exitCode, stderr, cancelled: token.isCancellationRequested });
+    // Too many filters for one command line are split over several `nik test` runs.
+    const profile = getActiveProfile();
+    const command = [nikExe, ...nikTestStreamArgs({ profile, clean })];
+    const chunks = chunkTestRun(plan, process.platform, command);
+    return runTestChunks(chunks, runSink(run), async (chunk, index, onEvent) => {
+      let exitCode: number | null = null;
+      let stderr = '';
+      try {
+        exitCode = await spawnNikTestStream(
+          nikExe,
+          // Clean once: a later run reuses the build of the first.
+          { profile, clean: clean && index === 0, filters: chunk.filters },
+          projectDir,
+          onEvent,
+          token,
+          (text) => {
+            stderr += text;
+          }
+        );
+      } catch (err) {
+        stderr += errorMessage(err);
+      }
+      return { exitCode, stderr, cancelled: token.isCancellationRequested };
+    });
   }
 }

@@ -229,6 +229,11 @@ export type TestStreamEvent =
       error?: string;
     };
 
+/** The arguments of `nik test --json-stream` with `options`, global options included. */
+export function nikTestStreamArgs(options: NikCommandOptions): string[] {
+  return buildGlobalNikArgs(nikCommandArgs('test', { ...options, flags: ['--json-stream'] }));
+}
+
 /**
  * Spawns `nik test --json-stream` with `options` and invokes `onEvent` for every NDJSON line on stdout.
  * Cancelling the token kills the process. Resolves with the exit code (null when killed).
@@ -241,7 +246,7 @@ export function spawnNikTestStream(
   token?: vscode.CancellationToken,
   onStderr?: (text: string) => void
 ): Promise<number | null> {
-  const args = buildGlobalNikArgs(nikCommandArgs('test', { ...options, flags: ['--json-stream'] }));
+  const args = nikTestStreamArgs(options);
   return new Promise<number | null>((resolve, reject) => {
     const child = cp.spawn(nikExe, args, { cwd, windowsHide: true });
     let buffer = '';

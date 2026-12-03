@@ -257,6 +257,28 @@ describe('TestRunTracker', () => {
     assert.equal(tracker.finish(ok), undefined);
     assert.deepEqual(sink.calls, []);
   });
+
+  it('tells after finish whether the run stopped before or between its tests', () => {
+    const failedBuild = setup('U.T.A');
+    failedBuild.feed({ event: 'build', success: false }, { event: 'summary', success: false, exitCode: 1 });
+    assert.equal(failedBuild.tracker.haltReason, undefined);
+    failedBuild.tracker.finish({ exitCode: 1, stderr: '', cancelled: false });
+    assert.equal(failedBuild.tracker.haltReason, 'Build failed.');
+
+    const crashed = setup('U.T.A');
+    crashed.feed(okBuild);
+    crashed.tracker.finish({ exitCode: 3, stderr: '', cancelled: false });
+    assert.equal(crashed.tracker.haltReason, 'nik test terminated unexpectedly (exit code 3).');
+
+    const failedTest = setup('U.T.A');
+    failedTest.feed(okBuild, { event: 'fail', id: 'U.T.A' }, { event: 'summary', success: false, exitCode: 1 });
+    failedTest.tracker.finish({ exitCode: 1, stderr: '', cancelled: false });
+    assert.equal(failedTest.tracker.haltReason, undefined);
+
+    const cancelled = setup('U.T.A');
+    cancelled.tracker.finish({ exitCode: null, stderr: '', cancelled: true });
+    assert.equal(cancelled.tracker.haltReason, undefined);
+  });
 });
 
 describe('formatDiagnostics', () => {

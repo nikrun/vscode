@@ -87,6 +87,7 @@ vscode/
 │   ├── testController.ts              # Test Explorer over `nik test --list --json` / `--json-stream`
 │   ├── testFiles.ts                   # Test unit file name rules (auto refresh)
 │   ├── testPlan.ts                    # Test Explorer run request → `nik test` filters
+│   ├── testChunks.ts                  # Too many filters for one command line → several `nik test` runs
 │   ├── testRunState.ts                # `nik test --json-stream` events → test results
 │   ├── refreshQueue.ts                # Serialized Test Explorer refreshes
 │   ├── version.ts                     # Build/channel version metadata
