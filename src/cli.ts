@@ -1,7 +1,6 @@
 import * as cp from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
-import * as path from 'path';
 import * as vscode from 'vscode';
 import { nikCommandArgs, NikCommandOptions } from './nikArgs';
 import { findNikExecutable, NikExecutableCache, NikLookup } from './nikExecutable';
@@ -286,17 +285,10 @@ export function spawnNikTestStream(
     });
   });
 }
-export function discoverProfilesFromManifest(workspaceRoot?: string): string[] {
-  const defaults = ['debug', 'release'];
-  if (!workspaceRoot) {
-    return defaults;
-  }
 
-  const candidates = [
-    path.join(workspaceRoot, 'nik.yaml'),
-    path.join(workspaceRoot, 'nik.yml')
-  ];
-  const manifestFile = candidates.find((f) => fs.existsSync(f));
+/** The profiles of the manifest `manifestFile` (always with `debug` and `release`). */
+export function discoverProfilesFromManifest(manifestFile?: string): string[] {
+  const defaults = ['debug', 'release'];
   if (!manifestFile) {
     return defaults;
   }
@@ -343,17 +335,6 @@ export function discoverProfilesFromManifest(workspaceRoot?: string): string[] {
   } catch {
     return defaults;
   }
-}
-
-export function findWorkspaceManifestPath(workspaceRoot?: string): string | undefined {
-  if (!workspaceRoot) {
-    return undefined;
-  }
-  const candidates = [
-    path.join(workspaceRoot, 'nik.yaml'),
-    path.join(workspaceRoot, 'nik.yml')
-  ];
-  return candidates.find((f) => fs.existsSync(f));
 }
 
 export function readManifestFpcVersion(manifestPath: string): string | undefined {

@@ -64,6 +64,44 @@ for (const entry of pkg.contributes?.menus?.commandPalette ?? []) {
 }
 console.log('[PASS] Verified contributed commands match the sources');
 
+// Every `nikrun.*` context key a when clause tests must be set somewhere in src/, or the command or
+// key binding would stay hidden for good.
+const setContextPattern = /executeCommand\(\s*'setContext',\s*'(nikrun\.[A-Za-z]+)'/g;
+const setContextKeys = new Set();
+for (const file of fs.readdirSync(path.join(rootDir, 'src'))) {
+  if (file.endsWith('.ts') && !file.endsWith('.test.ts')) {
+    for (const match of fs.readFileSync(path.join(rootDir, 'src', file), 'utf8').matchAll(setContextPattern)) {
+      setContextKeys.add(match[1]);
+    }
+  }
+}
+const whenClauses = [
+  ...(pkg.contributes?.menus?.commandPalette ?? []).map((entry) => entry.when),
+  ...(pkg.contributes?.keybindings ?? []).map((kb) => kb.when)
+];
+for (const when of whenClauses) {
+  for (const key of (when ?? '').match(/nikrun\.[A-Za-z]+/g) ?? []) {
+    assert.ok(setContextKeys.has(key), `when clause '${when}' tests context key '${key}', which src/ never sets`);
+  }
+}
+console.log('[PASS] Verified when clauses test context keys the sources set');
+
+// The extension activates on the manifests it then looks for as projects: one
+// `workspaceContains:**/<name>` event per manifest name `nik` reads, and no other.
+const projectRoot = require(path.join(rootDir, 'out', 'projectRoot.js'));
+const containsEvents = (pkg.activationEvents ?? []).filter((e) => e.startsWith('workspaceContains:'));
+assert.deepStrictEqual(
+  containsEvents,
+  projectRoot.ManifestFileNames.map((name) => `workspaceContains:**/${name}`),
+  'workspaceContains activation events must match the manifest names of projectRoot.ts'
+);
+assert.strictEqual(
+  projectRoot.ManifestGlob,
+  `**/{${projectRoot.ManifestFileNames.join(',')}}`,
+  'ManifestGlob must search every manifest name'
+);
+console.log('[PASS] Verified activation events match the project manifest search');
+
 // Ctrl+Shift+B must reach the command that yields to the user's own default build task; binding
 // `nik build` directly would override a default build task configured in tasks.json.
 const buildKeys = (pkg.contributes?.keybindings ?? []).filter((kb) => kb.key === 'ctrl+shift+b');

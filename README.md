@@ -37,6 +37,9 @@
 - **Tests (`nik test`):**
   - Test Explorer integration for Free Pascal & Object Pascal unit tests: Nikrun discovers `*_test.pas` / `*.test.pas` units via `nik test --list --json` (Unit → Class → Method, with source locations) and runs them with `nik test --json-stream` using the active profile — including live results, failure locations, captured output, build errors, and `heaptrc` leak reports.
   - Commands `Nikrun: Run Tests (nik test)`, `Nikrun: Clean & Run Tests (nik test --clean)`, and `Nikrun: Refresh Tests`, plus a `nik` task (`"command": "test"`, optional `filter`) in the `Test` task group. The tree refreshes automatically when test units or `nik.yaml` change (`nikrun.test.autoRefresh`).
+- **Projects in Subfolders & Multi-Root Workspaces:**
+  - Nikrun finds every `nik.yaml` (or `nik.yml`) in the workspace, also in subfolders (`example/hello/nik.yaml`) and in any folder of a multi-root workspace; manifests below `.nik`, `node_modules` and `.git` are skipped. One of them is the active project: the one nearest above the file in the active editor, else the last active one, else the shallowest (a folder root, the first folder first).
+  - `nik lsp`, `Ctrl+Shift+B`, the `nik` tasks, the Test Explorer and the Language Status all work on the active project and run `nik` in its directory. Switching to a file of another project switches the project and restarts `nik lsp`; switching between files of the same project does not. With several projects, **`Nikrun: Select Project`** (also in the Language Status) picks one; a `nik` task with its own `manifest` keeps running in its workspace folder.
 - **Modern Object Pascal Syntax:**
   - Dedicated TextMate grammar and language configuration for `.pas`, `.pp`, `.lpr`, `.dpr`, and `.inc` files — supporting `&`-escaped identifiers, dotted unit/member names, structured compiler directives, and attributes.
 
@@ -51,7 +54,7 @@
    ```bash
    nik sdk install 3.2.4
    ```
-3. **Open any folder containing `nik.yaml`** (or run **`Nikrun: Initialize Project`** from the VS Code Command Palette).
+3. **Open any folder containing `nik.yaml`**, at its root or in a subfolder (or run **`Nikrun: Initialize Project`** from the VS Code Command Palette).
 
 ---
 
@@ -73,6 +76,8 @@ vscode/
 │   ├── nikJson.ts                     # Interpretation of `nik ... --json` responses & failures
 │   ├── nikArgs.ts                     # `nik build` / `nik test` command lines (filters after `--`)
 │   ├── buildKey.ts                    # `Ctrl+Shift+B`: the user's default build task, else `nik build`
+│   ├── projectRoot.ts                 # Which `nik.yaml` of the workspace is the active project
+│   ├── projectTracker.ts              # Active project: follows editor, manifests & folders, context keys
 │   ├── lspClient.ts                   # `vscode-languageclient` lifecycle over `nik lsp --stdio`
 │   ├── lspSettings.ts                 # Which settings restart `nik lsp` or refresh the toolchain
 │   ├── crashRestarts.ts               # Restart policy for a crashed `nik lsp`

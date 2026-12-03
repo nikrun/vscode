@@ -3,7 +3,6 @@ import {
   buildGlobalNikArgs,
   discoverProfilesFromManifest,
   execNikJson,
-  findWorkspaceManifestPath,
   getActiveProfile,
   invalidateNikExecutable,
   InitProjectResponse,
@@ -16,6 +15,8 @@ import { hasDefaultBuildTask } from './buildKey';
 import { NikLspManager } from './lspClient';
 import { settingsImpact } from './lspSettings';
 import { errorMessage } from './nikJson';
+import { folderName, ManifestGlob, Project, projectName } from './projectRoot';
+import { ProjectTracker } from './projectTracker';
 import { hostTriplets, SdkPickItem, sdkPickItem } from './sdkSelection';
 import { NikStatusBar } from './statusBar';
 import { NikTaskProvider } from './taskProvider';
@@ -23,14 +24,14 @@ import { NikTestController } from './testController';
 
 const NIK_SDK_TASK_TYPE = 'nik-sdk';
 
+let projectTracker: ProjectTracker | undefined;
 let lspManager: NikLspManager | undefined;
 let statusBar: NikStatusBar | undefined;
 let testController: NikTestController | undefined;
+let taskProvider: NikTaskProvider | undefined;
 
-async function updateWorkspaceContext(): Promise<void> {
-  const rootDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-  const hasManifest = Boolean(findWorkspaceManifestPath(rootDir));
-  await vscode.commands.executeCommand('setContext', 'nikrun.hasManifest', hasManifest);
+function activeProject(): Project | undefined {
+  return projectTracker?.active;
 }
 
 async function restartOrStartLsp(): Promise<boolean> {
@@ -140,8 +141,7 @@ async function runUpdateInstalledSdks(): Promise<void> {
 }
 
 async function openWorkspaceManifest(): Promise<void> {
-  const rootDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-  const manifestPath = findWorkspaceManifestPath(rootDir);
+  const manifestPath = activeProject()?.manifestPath;
   if (!manifestPath) {
     return;
   }
@@ -156,11 +156,19 @@ async function initWorkspaceProject(): Promise<void> {
     return;
   }
 
-  const rootDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-  if (!rootDir) {
+  const folders = vscode.workspace.workspaceFolders ?? [];
+  if (folders.length === 0) {
     void vscode.window.showWarningMessage('Nikrun: Open a folder first before running `nik init`.');
     return;
   }
+  const folder =
+    folders.length === 1
+      ? folders[0]
+      : await vscode.window.showWorkspaceFolderPick({ placeHolder: 'Select the workspace folder for nik init' });
+  if (!folder) {
+    return;
+  }
+  const rootDir = folder.uri.fsPath;
 
   const kindItems: Array<vscode.QuickPickItem & { flag: string }> = [
     {
@@ -189,11 +197,11 @@ async function initWorkspaceProject(): Promise<void> {
 
   try {
     const res = await execNikJson<InitProjectResponse>(nikExe, ['init', chosenKind.flag], rootDir);
-    await updateWorkspaceContext();
+    // Opening the new nik.yaml makes it the active project, which refreshes the status, the
+    // tests and `nik lsp`.
+    await projectTracker?.rescan();
     const doc = await vscode.workspace.openTextDocument(res.manifestPath);
     await vscode.window.showTextDocument(doc);
-    await statusBar?.refresh();
-    await restartOrStartLsp();
     void vscode.window.showInformationMessage(
       `Nikrun: Initialized ${res.kind} '${res.name}' (FPC ${res.fpcVersion}).`
     );
@@ -203,8 +211,7 @@ async function initWorkspaceProject(): Promise<void> {
 }
 
 async function selectActiveProfile(): Promise<void> {
-  const rootDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-  const profiles = discoverProfilesFromManifest(rootDir);
+  const profiles = discoverProfilesFromManifest(activeProject()?.manifestPath);
   const current = getActiveProfile();
 
   const items: vscode.QuickPickItem[] = profiles.map((name) => ({
@@ -226,15 +233,46 @@ async function selectActiveProfile(): Promise<void> {
   await vscode.workspace.getConfiguration('nikrun').update('profile', chosen.label, targetScope);
 }
 
+/** Picks the active project among the manifests of the workspace. */
+async function selectProject(): Promise<void> {
+  const tracker = projectTracker;
+  const projects = tracker?.projects ?? [];
+  if (!tracker || projects.length === 0) {
+    void vscode.window.showInformationMessage('Nikrun: No nik.yaml found in the workspace.');
+    return;
+  }
+  const multiRoot = (vscode.workspace.workspaceFolders?.length ?? 0) > 1;
+  const items = projects.map((project) => ({
+    label: projectName(project),
+    description:
+      [
+        multiRoot && project.relativeDir.length > 0 ? folderName(project) : undefined,
+        project.key === tracker.active?.key ? 'active' : undefined
+      ]
+        .filter((part) => part !== undefined)
+        .join(' · ') || undefined,
+    detail: project.manifestPath,
+    project
+  }));
+  const picked = await vscode.window.showQuickPick(items, {
+    placeHolder: 'Select the active Nikrun project for nik lsp, nik build and nik test'
+  });
+  if (picked) {
+    tracker.choose(picked.project);
+  }
+}
+
 async function executeBuildTask(clean: boolean): Promise<void> {
+  if (!taskProvider) {
+    return;
+  }
   if (!resolveNikExecutable()) {
     await promptMissingCli();
     return;
   }
-  const provider = new NikTaskProvider();
   const profile = getActiveProfile();
   const label = clean ? `build --clean (${profile})` : `build (${profile})`;
-  const task = provider.createBuildTask(label, {
+  const task = taskProvider.createBuildTask(label, {
     type: NikTaskProvider.NikTaskType,
     command: 'build',
     profile,
@@ -285,10 +323,15 @@ async function checkInitialOnboarding(): Promise<void> {
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
-  lspManager = new NikLspManager();
-  statusBar = new NikStatusBar((line) => lspManager?.log(line));
-  const taskProvider = new NikTaskProvider();
-  testController = new NikTestController();
+  const tracker = new ProjectTracker(context.workspaceState);
+  projectTracker = tracker;
+  context.subscriptions.push(tracker);
+  await tracker.rescan();
+
+  lspManager = new NikLspManager(activeProject);
+  statusBar = new NikStatusBar((line) => lspManager?.log(line), activeProject);
+  taskProvider = new NikTaskProvider((folder) => (folder ? tracker.projectIn(folder) : tracker.active));
+  testController = new NikTestController(activeProject);
 
   context.subscriptions.push(
     lspManager,
@@ -310,6 +353,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     ),
     vscode.commands.registerCommand('nikrun.updateSdks', runUpdateInstalledSdks),
     vscode.commands.registerCommand('nikrun.selectProfile', selectActiveProfile),
+    vscode.commands.registerCommand('nikrun.selectProject', selectProject),
     vscode.commands.registerCommand('nikrun.buildProject', () => executeBuildTask(false)),
     vscode.commands.registerCommand('nikrun.cleanBuildProject', () => executeBuildTask(true)),
     vscode.commands.registerCommand('nikrun.runBuildTask', runBuildKey),
@@ -319,9 +363,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand('nikrun.showOutput', () => lspManager?.showOutput())
   );
 
-  // Refresh LanguageStatusItem on nik.yaml edits; restart LSP if nik.yaml is created/deleted externally.
-  // The Test Explorer watches nik.yaml itself and honours nikrun.test.autoRefresh.
-  const manifestWatcher = vscode.workspace.createFileSystemWatcher('**/nik.{yaml,yml}');
+  // Refresh the Language Status on nik.yaml edits. The project tracker follows created and deleted
+  // manifests and workspace folder changes; the Test Explorer watches nik.yaml itself and honours
+  // nikrun.test.autoRefresh.
+  const manifestWatcher = vscode.workspace.createFileSystemWatcher(ManifestGlob);
   manifestWatcher.onDidChange(
     () => {
       void statusBar?.refresh();
@@ -329,22 +374,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     null,
     context.subscriptions
   );
-  const restartOnCreateOrDelete = async (): Promise<void> => {
-    await updateWorkspaceContext();
-    await statusBar?.refresh();
-    await restartOrStartLsp();
-  };
-  manifestWatcher.onDidCreate(restartOnCreateOrDelete, null, context.subscriptions);
-  manifestWatcher.onDidDelete(restartOnCreateOrDelete, null, context.subscriptions);
   context.subscriptions.push(manifestWatcher);
 
-  context.subscriptions.push(
-    vscode.workspace.onDidChangeWorkspaceFolders(async () => {
-      await updateWorkspaceContext();
+  // Another active project (editor in another project, manifest created or deleted, folders
+  // changed): only then `nik lsp` restarts, not on every editor switch.
+  tracker.onDidChange(
+    async (project) => {
+      lspManager?.log(`[Nikrun] Active project: ${project ? project.manifestPath : 'none'}`);
       await statusBar?.refresh();
       testController?.scheduleRefresh(true);
       await restartOrStartLsp();
-    }),
+    },
+    null,
+    context.subscriptions
+  );
+
+  context.subscriptions.push(
     // Only settings that select the toolchain or start `nik lsp` refresh or restart anything.
     // The language client applies `nikrun.trace.server` itself, and the Test Explorer reads
     // `nikrun.test.autoRefresh` on every change.
@@ -378,7 +423,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     })
   );
 
-  await updateWorkspaceContext();
+  const initial = tracker.active;
+  lspManager.log(`[Nikrun] Active project: ${initial ? initial.manifestPath : 'none'}`);
   await statusBar.refresh();
   await lspManager.start();
   void checkInitialOnboarding();

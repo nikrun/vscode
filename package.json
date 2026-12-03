@@ -116,6 +116,10 @@
         "title": "Nikrun: Select Active Profile"
       },
       {
+        "command": "nikrun.selectProject",
+        "title": "Nikrun: Select Project"
+      },
+      {
         "command": "nikrun.buildProject",
         "title": "Nikrun: Build Project (nik build)"
       },
@@ -153,6 +157,10 @@
         {
           "command": "nikrun.selectProfile",
           "when": "nikrun.hasManifest"
+        },
+        {
+          "command": "nikrun.selectProject",
+          "when": "nikrun.hasMultipleProjects"
         },
         {
           "command": "nikrun.buildProject",

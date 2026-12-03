@@ -16,6 +16,7 @@ import {
 } from './cli';
 import { CrashRestarts } from './crashRestarts';
 import { LspClientId } from './lspSettings';
+import { Project } from './projectRoot';
 import { Version } from './version';
 
 export class NikLspManager implements vscode.Disposable {
@@ -26,7 +27,8 @@ export class NikLspManager implements vscode.Disposable {
   private shutdownDone: Promise<void> | undefined;
   private channelDisposed = false;
 
-  constructor() {
+  /** `project` returns the active Nikrun project, read at every start of `nik lsp`. */
+  constructor(private readonly project: () => Project | undefined) {
     this.outputChannel = vscode.window.createOutputChannel('Nikrun Language Server');
     this.outputChannel.appendLine(`[Nikrun] Extension nikrun.vscode ${Version} loaded.`);
   }
@@ -112,6 +114,12 @@ export class NikLspManager implements vscode.Disposable {
 
     const profile = getActiveProfile();
     const lspSubArgs: string[] = ['lsp', '--stdio', '--profile', profile];
+    // `nik lsp` looks for nik.yaml in the root of the first workspace folder before it walks up
+    // from its working directory; `--manifest` makes it use the active project in any case.
+    const project = this.project();
+    if (project) {
+      lspSubArgs.push('--manifest', project.manifestPath);
+    }
 
     const logFile = (cfg.get<string>('lsp.logFile') ?? '').trim();
     if (logFile.length > 0) {
@@ -119,7 +127,7 @@ export class NikLspManager implements vscode.Disposable {
     }
 
     const args = buildGlobalNikArgs(lspSubArgs);
-    const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const cwd = project?.dir ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
 
     const runExecutable: Executable = {
       command: nikExe,
@@ -162,7 +170,7 @@ export class NikLspManager implements vscode.Disposable {
       }
     };
 
-    this.outputChannel.appendLine(`[Nikrun] Starting: ${nikExe} ${args.join(' ')}`);
+    this.outputChannel.appendLine(`[Nikrun] Starting: ${nikExe} ${args.join(' ')}${cwd ? ` (in ${cwd})` : ''}`);
     // The id also selects the trace setting the client reads: `nikrun.trace.server`.
     const nextClient = new LanguageClient(
       LspClientId,

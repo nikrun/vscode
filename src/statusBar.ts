@@ -1,13 +1,13 @@
 import * as vscode from 'vscode';
 import {
   execNikJson,
-  findWorkspaceManifestPath,
   getActiveProfile,
   readManifestFpcVersion,
   resolveNikExecutable,
   SdkListResponse
 } from './cli';
 import { errorMessage } from './nikJson';
+import { Project, projectLocation } from './projectRoot';
 import { formatShortCommit } from './sdkSelection';
 
 const NIKRUN_LANGUAGE_SELECTOR: vscode.DocumentSelector = [
@@ -20,10 +20,15 @@ const NIKRUN_LANGUAGE_SELECTOR: vscode.DocumentSelector = [
 export class NikStatusBar implements vscode.Disposable {
   private readonly toolchainItem: vscode.LanguageStatusItem;
   private profileItem: vscode.LanguageStatusItem | undefined;
+  private projectItem: vscode.LanguageStatusItem | undefined;
   private refreshSeq = 0;
   private missingSdk = false;
 
-  constructor(private readonly log: (line: string) => void) {
+  /** `project` returns the active Nikrun project, read at every refresh. */
+  constructor(
+    private readonly log: (line: string) => void,
+    private readonly project: () => Project | undefined
+  ) {
     this.toolchainItem = vscode.languages.createLanguageStatusItem(
       'nikrun.toolchain',
       NIKRUN_LANGUAGE_SELECTOR
@@ -51,11 +56,36 @@ export class NikStatusBar implements vscode.Disposable {
     this.profileItem = undefined;
   }
 
+  /** Names the active project when it is not simply the workspace folder. */
+  private updateProjectItem(project: Project | undefined): void {
+    const location = project
+      ? projectLocation(project, vscode.workspace.workspaceFolders?.length ?? 0)
+      : undefined;
+    if (!location) {
+      this.projectItem?.dispose();
+      this.projectItem = undefined;
+      return;
+    }
+    if (!this.projectItem) {
+      this.projectItem = vscode.languages.createLanguageStatusItem('nikrun.project', NIKRUN_LANGUAGE_SELECTOR);
+      this.projectItem.name = 'Nikrun Project';
+    }
+    this.projectItem.severity = vscode.LanguageStatusSeverity.Information;
+    this.projectItem.text = `Project: ${location}`;
+    this.projectItem.detail = 'Active project for nik lsp, nik build and nik test';
+    this.projectItem.command = {
+      title: 'Switch Project',
+      command: 'nikrun.selectProject',
+      tooltip: 'Select the active Nikrun project (nik.yaml)'
+    };
+  }
+
   public async refresh(): Promise<void> {
     const seq = ++this.refreshSeq;
     const nikExe = resolveNikExecutable();
-    const rootDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-    const manifestPath = findWorkspaceManifestPath(rootDir);
+    const project = this.project();
+    const manifestPath = project?.manifestPath;
+    this.updateProjectItem(project);
 
     if (!nikExe) {
       this.missingSdk = false;
@@ -168,5 +198,6 @@ export class NikStatusBar implements vscode.Disposable {
   public dispose(): void {
     this.toolchainItem.dispose();
     this.clearProfileItem();
+    this.updateProjectItem(undefined);
   }
 }

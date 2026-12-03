@@ -8,6 +8,7 @@ import {
   TestListResponse
 } from './cli';
 import { errorMessage } from './nikJson';
+import { ManifestGlob, Project } from './projectRoot';
 import { RefreshQueue } from './refreshQueue';
 import { isTestUnitFileName } from './testFiles';
 import { planTestRun } from './testPlan';
@@ -17,10 +18,6 @@ const REFRESH_THROTTLE_MS = 300;
 
 function toCrLf(text: string): string {
   return text.replace(/\r?\n/g, '\r\n');
-}
-
-function workspaceRoot(): string | undefined {
-  return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
 }
 
 function lineToPosition(line: number | undefined): vscode.Position {
@@ -53,7 +50,8 @@ export class NikTestController implements vscode.Disposable {
   private readonly refreshQueue = new RefreshQueue((manual) => this.doRefresh(manual));
   private refreshTimer: NodeJS.Timeout | undefined;
 
-  constructor() {
+  /** `project` returns the active Nikrun project; its directory is where `nik test` runs. */
+  constructor(private readonly project: () => Project | undefined) {
     this.controller = vscode.tests.createTestController('nikrun', 'Nikrun');
     this.controller.refreshHandler = () => this.refresh(true);
 
@@ -80,7 +78,7 @@ export class NikTestController implements vscode.Disposable {
         this.scheduleRefresh();
       }
     };
-    const manifestWatcher = vscode.workspace.createFileSystemWatcher('**/nik.{yaml,yml}');
+    const manifestWatcher = vscode.workspace.createFileSystemWatcher(ManifestGlob);
     const onManifest = (): void => this.scheduleRefresh();
     for (const [watcher, handler] of [
       [unitWatcher, onUnit],
@@ -130,7 +128,7 @@ export class NikTestController implements vscode.Disposable {
 
   private async doRefresh(manual: boolean): Promise<void> {
     const nikExe = resolveNikExecutable();
-    const cwd = workspaceRoot();
+    const cwd = this.project()?.dir;
     if (!nikExe || !cwd) {
       this.controller.items.replace([]);
       return;
@@ -235,6 +233,11 @@ export class NikTestController implements vscode.Disposable {
       return undefined;
     }
 
+    const projectDir = this.project()?.dir;
+    if (!projectDir) {
+      return 'No nik.yaml found in the workspace.';
+    }
+
     for (const leaf of plan.leaves.values()) {
       run.enqueued(leaf);
     }
@@ -247,7 +250,7 @@ export class NikTestController implements vscode.Disposable {
       exitCode = await spawnNikTestStream(
         nikExe,
         { profile: getActiveProfile(), clean, filters: plan.filters },
-        workspaceRoot(),
+        projectDir,
         (ev) => tracker.handle(ev),
         token,
         (text) => {
