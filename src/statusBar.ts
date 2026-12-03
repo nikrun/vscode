@@ -12,7 +12,6 @@ import { errorMessage } from './nikJson';
 
 const NIKRUN_LANGUAGE_SELECTOR: vscode.DocumentSelector = [
   { language: 'objectpascal' },
-  { language: 'pascal' },
   { pattern: '**/nik.yaml' },
   { pattern: '**/nik.yml' },
   { pattern: '**/nik.lock' }

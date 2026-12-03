@@ -1,0 +1,33 @@
+/**
+ * Id of the `nik lsp` language client. vscode-languageclient reads the trace level from the
+ * setting `<id>.trace.server`, so the id must match the contributed `nikrun.trace.server`.
+ */
+export const LspClientId = 'nikrun';
+
+/** The setting vscode-languageclient reads (and applies live) for the JSON-RPC trace. */
+export const TraceServerSetting = `${LspClientId}.trace.server`;
+
+/** Settings that select the `nik` binary, its home or the profile: they change what `nik` reports. */
+export const ToolchainSettings: readonly string[] = ['nikrun.cliPath', 'nikrun.nikrunHome', 'nikrun.profile'];
+
+/** Settings that change how the `nik lsp` process is started: a change needs a server restart. */
+export const ServerSettings: readonly string[] = [...ToolchainSettings, 'nikrun.lsp.enabled', 'nikrun.lsp.logFile'];
+
+export interface SettingsImpact {
+  /** Status bar and Test Explorer must be refreshed. */
+  readonly toolchain: boolean;
+  /** The language server must be restarted (or started, or stopped). */
+  readonly server: boolean;
+}
+
+/**
+ * Classifies a configuration change. `affects` is `ConfigurationChangeEvent.affectsConfiguration`.
+ * Settings in neither list (such as `nikrun.trace.server` or `nikrun.test.autoRefresh`) are read
+ * where they are used and need neither a refresh nor a restart.
+ */
+export function settingsImpact(affects: (section: string) => boolean): SettingsImpact {
+  return {
+    toolchain: ToolchainSettings.some(affects),
+    server: ServerSettings.some(affects)
+  };
+}

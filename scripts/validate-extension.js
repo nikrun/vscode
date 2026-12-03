@@ -58,6 +58,24 @@ assert.strictEqual(
 );
 console.log('[PASS] Verified nik test task definition & settings');
 
+// vscode-languageclient reads the trace level from `<client id>.trace.server`; the settings that
+// restart `nik lsp` must exist, or a renamed setting would silently stop restarting the server.
+const lspSettings = require(path.join(rootDir, 'out', 'lspSettings.js'));
+const contributedSettings = pkg.contributes?.configuration?.properties ?? {};
+assert.ok(
+  lspSettings.TraceServerSetting in contributedSettings,
+  `package.json must contribute '${lspSettings.TraceServerSetting}' (the language client id is '${lspSettings.LspClientId}')`
+);
+assert.deepStrictEqual(
+  contributedSettings[lspSettings.TraceServerSetting].enum,
+  ['off', 'messages', 'verbose'],
+  `${lspSettings.TraceServerSetting} must offer off, messages and verbose`
+);
+for (const key of lspSettings.ServerSettings) {
+  assert.ok(key in contributedSettings, `Server restart setting '${key}' is not contributed`);
+}
+console.log('[PASS] Verified language server settings');
+
 // `nik lsp` is the only source of nik.yaml diagnostics, hover and completion; a bundled JSON
 // schema would add a second, diverging set of diagnostics through the YAML extension.
 assert.ok(!('yamlValidation' in (pkg.contributes ?? {})), 'package.json must not contribute yamlValidation for nik.yaml');

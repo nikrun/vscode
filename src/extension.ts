@@ -15,6 +15,7 @@ import {
   SdkListResponse
 } from './cli';
 import { NikLspManager } from './lspClient';
+import { settingsImpact } from './lspSettings';
 import { errorMessage } from './nikJson';
 import { NikStatusBar } from './statusBar';
 import { NikTaskProvider } from './taskProvider';
@@ -360,12 +361,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       testController?.scheduleRefresh(true);
       await restartOrStartLsp();
     }),
+    // Only settings that select the toolchain or start `nik lsp` refresh or restart anything.
+    // The language client applies `nikrun.trace.server` itself, and the Test Explorer reads
+    // `nikrun.test.autoRefresh` on every change.
     vscode.workspace.onDidChangeConfiguration(async (e) => {
-      if (e.affectsConfiguration('nikrun')) {
+      const impact = settingsImpact((section) => e.affectsConfiguration(section));
+      if (impact.toolchain) {
         await statusBar?.refresh();
-        if (!e.affectsConfiguration('nikrun.test.autoRefresh')) {
-          testController?.scheduleRefresh(true);
-        }
+        testController?.scheduleRefresh(true);
+      }
+      if (impact.server) {
         await restartOrStartLsp();
       }
     }),
@@ -393,5 +398,5 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 }
 
 export async function deactivate(): Promise<void> {
-  await lspManager?.stop();
+  await lspManager?.shutdown();
 }

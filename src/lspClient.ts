@@ -14,6 +14,8 @@ import {
   resolveNikExecutable,
   verifyNikSupportsLsp
 } from './cli';
+import { CrashRestarts } from './crashRestarts';
+import { LspClientId } from './lspSettings';
 import { Version } from './version';
 
 export class NikLspManager implements vscode.Disposable {
@@ -21,6 +23,8 @@ export class NikLspManager implements vscode.Disposable {
   private syncWatcher: vscode.FileSystemWatcher | undefined;
   private lifecycleChain: Promise<void> = Promise.resolve();
   private readonly outputChannel: vscode.OutputChannel;
+  private shutdownDone: Promise<void> | undefined;
+  private channelDisposed = false;
 
   constructor() {
     this.outputChannel = vscode.window.createOutputChannel('Nikrun Language Server');
@@ -37,7 +41,9 @@ export class NikLspManager implements vscode.Disposable {
 
   /** Writes a line to the Nikrun output channel (also used outside the language server). */
   public log(line: string): void {
-    this.outputChannel.appendLine(line);
+    if (!this.channelDisposed) {
+      this.outputChannel.appendLine(line);
+    }
   }
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
@@ -65,6 +71,9 @@ export class NikLspManager implements vscode.Disposable {
   }
 
   private async startInternal(): Promise<boolean> {
+    if (this.shutdownDone) {
+      return false;
+    }
     const cfg = vscode.workspace.getConfiguration('nikrun');
     if (!cfg.get<boolean>('lsp.enabled', true)) {
       await this.stopInternal();
@@ -123,7 +132,7 @@ export class NikLspManager implements vscode.Disposable {
       debug: runExecutable
     };
 
-    let consecutiveCrashes = 0;
+    const crashRestarts = new CrashRestarts();
     this.syncWatcher = vscode.workspace.createFileSystemWatcher(
       '**/*.{yaml,yml,lock,pas,pp,dpr,lpr,inc}'
     );
@@ -132,8 +141,6 @@ export class NikLspManager implements vscode.Disposable {
       documentSelector: [
         { scheme: 'file', language: 'objectpascal' },
         { scheme: 'untitled', language: 'objectpascal' },
-        { scheme: 'file', language: 'pascal' },
-        { scheme: 'untitled', language: 'pascal' },
         { scheme: 'file', pattern: '**/nik.yaml' },
         { scheme: 'file', pattern: '**/nik.yml' }
       ],
@@ -144,21 +151,21 @@ export class NikLspManager implements vscode.Disposable {
       errorHandler: {
         error: () => ({ action: ErrorAction.Continue }),
         closed: () => {
-          consecutiveCrashes += 1;
-          if (consecutiveCrashes <= 2) {
+          if (crashRestarts.shouldRestart()) {
             return { action: CloseAction.Restart };
           }
           return {
             action: CloseAction.DoNotRestart,
-            message: 'Nikrun Language Server stopped unexpectedly. Check the Nikrun Language Server output channel for details.'
+            message: 'Nikrun Language Server crashed repeatedly within a few minutes and was not restarted. Check the Nikrun Language Server output channel for details.'
           };
         }
       }
     };
 
     this.outputChannel.appendLine(`[Nikrun] Starting: ${nikExe} ${args.join(' ')}`);
+    // The id also selects the trace setting the client reads: `nikrun.trace.server`.
     const nextClient = new LanguageClient(
-      'nikrunLsp',
+      LspClientId,
       'Nikrun Free Pascal Language Server',
       serverOptions,
       clientOptions
@@ -190,8 +197,22 @@ export class NikLspManager implements vscode.Disposable {
     }
   }
 
+  /**
+   * Stops the language server and only then disposes the output channel, which the client
+   * still writes to while it stops. Later starts are refused; calling it again is harmless.
+   */
+  public shutdown(): Promise<void> {
+    if (!this.shutdownDone) {
+      this.shutdownDone = this.stop().finally(() => {
+        this.channelDisposed = true;
+        this.outputChannel.dispose();
+      });
+    }
+    return this.shutdownDone;
+  }
+
+  /** `deactivate` awaits `shutdown`; this covers disposal without it. */
   public dispose(): void {
-    void this.stop();
-    this.outputChannel.dispose();
+    void this.shutdown();
   }
 }
