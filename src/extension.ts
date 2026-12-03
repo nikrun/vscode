@@ -4,12 +4,10 @@ import {
   discoverProfilesFromManifest,
   execNikJson,
   findWorkspaceManifestPath,
-  formatShortCommit,
   getActiveProfile,
-  getHostTargetOsCpu,
   invalidateNikExecutable,
   InitProjectResponse,
-  RemoteSdkItem,
+  queryNikHostTarget,
   RemoteSdkListResponse,
   resolveNikExecutable,
   SdkListResponse
@@ -18,6 +16,7 @@ import { hasDefaultBuildTask } from './buildKey';
 import { NikLspManager } from './lspClient';
 import { settingsImpact } from './lspSettings';
 import { errorMessage } from './nikJson';
+import { hostTriplets, SdkPickItem, sdkPickItem } from './sdkSelection';
 import { NikStatusBar } from './statusBar';
 import { NikTaskProvider } from './taskProvider';
 import { NikTestController } from './testController';
@@ -75,26 +74,6 @@ async function executeSdkTask(nikExe: string, sdkArgs: string[], label: string):
   await vscode.tasks.executeTask(task);
 }
 
-function pickHostRemoteEntry(entries: RemoteSdkItem[], version: string): RemoteSdkItem | undefined {
-  const verEntries = entries.filter((s) => s.fpcVersion === version);
-  const installed = verEntries.find((s) => s.installed);
-  if (installed) {
-    return installed;
-  }
-  const host = getHostTargetOsCpu();
-  const exactHost = verEntries.find((s) => s.targetOs === host.os && s.targetCpu === host.cpu);
-  if (exactHost) {
-    return exactHost;
-  }
-  if (host.os === 'win64' && host.cpu === 'aarch64') {
-    const winX64 = verEntries.find((s) => s.targetOs === 'win64' && s.targetCpu === 'x86_64');
-    if (winX64) {
-      return winX64;
-    }
-  }
-  return verEntries[0];
-}
-
 async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string): Promise<void> {
   if (preselectedVersion && preselectedVersion.trim().length > 0) {
     const ver = preselectedVersion.trim();
@@ -103,50 +82,30 @@ async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string)
   }
 
   try {
-    const remote = await vscode.window.withProgress(
+    const [remote, host] = await vscode.window.withProgress(
       {
         location: vscode.ProgressLocation.Notification,
         title: 'Nikrun: Fetching available prebuilt Free Pascal SDKs...'
       },
-      () => execNikJson<RemoteSdkListResponse>(nikExe, ['sdk', 'list', '--remote'])
+      () =>
+        Promise.all([
+          execNikJson<RemoteSdkListResponse>(nikExe, ['sdk', 'list', '--remote']),
+          queryNikHostTarget(nikExe)
+        ])
     );
 
+    const hostTarget = hostTriplets(host)[0];
     const uniqueVersions = Array.from(new Set(remote.sdks.map((s) => s.fpcVersion)));
-    const items: Array<vscode.QuickPickItem & { version: string; subcommand: 'install' | 'update' }> =
-      uniqueVersions.map((ver) => {
-        const entry = pickHostRemoteEntry(remote.sdks, ver);
-        const remCommit = entry?.gitCommit ? formatShortCommit(entry.gitCommit) : '';
-        if (entry?.installed && entry.updateAvailable) {
-          const instCommit = formatShortCommit(entry.installedCommit);
-          return {
-            label: `$(sync) FPC ${ver}`,
-            description: `Update available (${instCommit} -> ${remCommit || 'latest'})`,
-            detail: `nik sdk update ${ver}`,
-            version: ver,
-            subcommand: 'update'
-          };
-        }
-        if (entry?.installed) {
-          const instCommit = formatShortCommit(entry.installedCommit ?? entry.gitCommit);
-          return {
-            label: `$(check) FPC ${ver}`,
-            description: `Installed (${instCommit})`,
-            detail: `nik sdk install ${ver}`,
-            version: ver,
-            subcommand: 'install'
-          };
-        }
-        return {
-          label: `$(cloud-download) FPC ${ver}`,
-          description: remCommit ? `Download & Install (${remCommit})` : 'Download & Install',
-          detail: `nik sdk install ${ver}`,
-          version: ver,
-          subcommand: 'install'
-        };
-      });
+    const items = uniqueVersions
+      .map((ver) => sdkPickItem(remote.sdks, ver, host))
+      .filter((item): item is SdkPickItem => item !== undefined);
+    if (items.length === 0) {
+      void vscode.window.showWarningMessage(`Nikrun: No prebuilt Free Pascal SDK is available for ${hostTarget}.`);
+      return;
+    }
 
     const picked = await vscode.window.showQuickPick(items, {
-      placeHolder: 'Select a prebuilt Free Pascal SDK version to install or update in ~/.nikrun'
+      placeHolder: `Select a prebuilt Free Pascal SDK for ${hostTarget} to install or update in ~/.nikrun`
     });
     if (!picked) {
       return;

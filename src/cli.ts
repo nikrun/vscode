@@ -6,6 +6,7 @@ import * as vscode from 'vscode';
 import { nikCommandArgs, NikCommandOptions } from './nikArgs';
 import { findNikExecutable, NikExecutableCache, NikLookup } from './nikExecutable';
 import { parseNikJson } from './nikJson';
+import { HostTarget, RemoteSdkEntry, sdkHostTarget } from './sdkSelection';
 
 export interface InstalledSdkItem {
   sdkId: string;
@@ -17,30 +18,12 @@ export interface InstalledSdkItem {
   installPath: string;
 }
 
-export interface RemoteSdkItem {
+export interface RemoteSdkItem extends RemoteSdkEntry {
   sdkId: string;
-  fpcVersion: string;
-  gitCommit?: string;
   targetOs: string;
   targetCpu: string;
-  targetTriplet: string;
   sizeBytes: number;
-  installed: boolean;
-  updateAvailable?: boolean;
   installedSdkId?: string | null;
-  installedCommit?: string | null;
-}
-
-export function formatShortCommit(commit?: string | null): string {
-  const trimmed = (commit ?? '').trim().toLowerCase();
-  return trimmed.length > 0 ? trimmed.slice(0, 8) : 'unknown';
-}
-
-export function getHostTargetOsCpu(): { os: string; cpu: string } {
-  const hostOs =
-    process.platform === 'win32' ? 'win64' : process.platform === 'darwin' ? 'darwin' : 'linux';
-  const hostCpu = process.arch === 'arm64' ? 'aarch64' : 'x86_64';
-  return { os: hostOs, cpu: hostCpu };
 }
 
 export interface SdkListResponse {
@@ -165,6 +148,20 @@ export function execNikJson<T>(nikExe: string, subArgs: string[], cwd?: string):
       }
     );
   });
+}
+
+/**
+ * The target `nik sdk install` uses on this machine (see sdkSelection.ts). Asks `nik version --json`
+ * for the CPU of the binary; without an answer the extension host's own platform is used.
+ */
+export async function queryNikHostTarget(nikExe: string): Promise<HostTarget> {
+  let nikVersion: { os?: unknown; cpu?: unknown } | undefined;
+  try {
+    nikVersion = await execNikJson<{ os?: unknown; cpu?: unknown }>(nikExe, ['version']);
+  } catch {
+    nikVersion = undefined;
+  }
+  return sdkHostTarget({ platform: process.platform, arch: process.arch, env: process.env, nikVersion });
 }
 
 export interface TestListItem {

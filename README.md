@@ -76,6 +76,7 @@ vscode/
 │   ├── lspClient.ts                   # `vscode-languageclient` lifecycle over `nik lsp --stdio`
 │   ├── lspSettings.ts                 # Which settings restart `nik lsp` or refresh the toolchain
 │   ├── crashRestarts.ts               # Restart policy for a crashed `nik lsp`
+│   ├── sdkSelection.ts                # SDK picker: the build `nik sdk install` picks for this machine
 │   ├── statusBar.ts                   # Native VS Code Language Status integration (`nik.yaml` FPC & active profile)
 │   ├── taskProvider.ts                # `nik build` / `nik test` task provider
 │   ├── testController.ts              # Test Explorer over `nik test --list --json` / `--json-stream`

@@ -2,13 +2,13 @@ import * as vscode from 'vscode';
 import {
   execNikJson,
   findWorkspaceManifestPath,
-  formatShortCommit,
   getActiveProfile,
   readManifestFpcVersion,
   resolveNikExecutable,
   SdkListResponse
 } from './cli';
 import { errorMessage } from './nikJson';
+import { formatShortCommit } from './sdkSelection';
 
 const NIKRUN_LANGUAGE_SELECTOR: vscode.DocumentSelector = [
   { language: 'objectpascal' },
