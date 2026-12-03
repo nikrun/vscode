@@ -1,5 +1,29 @@
 import * as vscode from 'vscode';
 import { buildGlobalNikArgs, getActiveProfile, resolveNikExecutable } from './cli';
+import { nikTaskArgs } from './nikArgs';
+
+const MissingNikMessage =
+  'Nikrun: the nik CLI was not found. Install Nikrun into ~/.nikrun/bin or set nikrun.cliPath, then run the task again.';
+
+/** A task execution that only prints `message` in the task terminal and fails with exit code 1. */
+function failingExecution(message: string): vscode.CustomExecution {
+  return new vscode.CustomExecution(async () => {
+    const write = new vscode.EventEmitter<string>();
+    const done = new vscode.EventEmitter<number>();
+    return {
+      onDidWrite: write.event,
+      onDidClose: done.event,
+      open: () => {
+        write.fire(`${message}\r\n`);
+        done.fire(1);
+      },
+      close: () => {
+        write.dispose();
+        done.dispose();
+      }
+    };
+  });
+}
 
 interface NikTaskDefinition extends vscode.TaskDefinition {
   command: 'build' | 'test';
@@ -83,34 +107,19 @@ export class NikTaskProvider implements vscode.TaskProvider {
     definition: NikTaskDefinition,
     scope: vscode.WorkspaceFolder | vscode.TaskScope
   ): vscode.Task {
-    const nikExe = resolveNikExecutable() ?? 'nik';
-    const subArgs: string[] = [command];
-
-    const profile = (definition.profile ?? getActiveProfile()).trim();
-    if (profile.length > 0) {
-      subArgs.push('--profile', profile);
-    }
-    if (definition.clean) {
-      subArgs.push('--clean');
-    }
-    if (command === 'test') {
-      const filters = (definition.filter ?? []).filter((f) => f.trim().length > 0);
-      subArgs.push(...filters);
-    }
-    if (definition.manifest && definition.manifest.trim().length > 0) {
-      subArgs.push('--manifest', definition.manifest.trim());
-    }
+    const nikExe = resolveNikExecutable();
+    const args = nikTaskArgs({ ...definition, command }, getActiveProfile());
 
     const cwd =
       typeof scope === 'object' && 'uri' in scope
         ? scope.uri.fsPath
         : vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
 
-    const execution = new vscode.ProcessExecution(
-      nikExe,
-      buildGlobalNikArgs(subArgs, false),
-      cwd ? { cwd } : undefined
-    );
+    // Without a `nik` binary the task still exists (tasks.json, Run Task), but instead of
+    // starting a made-up `nik` that fails with an obscure spawn error it says what is missing.
+    const execution = nikExe
+      ? new vscode.ProcessExecution(nikExe, buildGlobalNikArgs(args, false), cwd ? { cwd } : undefined)
+      : failingExecution(MissingNikMessage);
 
     // Delegate Problems-panel diagnostics exclusively to `nik lsp` when enabled (avoids
     // duplicate entries and sticky build-task errors after editing); fall back to task

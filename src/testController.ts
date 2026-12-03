@@ -239,11 +239,6 @@ export class NikTestController implements vscode.Disposable {
       run.enqueued(leaf);
     }
 
-    const subArgs: string[] = ['--profile', getActiveProfile()];
-    if (clean) {
-      subArgs.push('--clean');
-    }
-    subArgs.push(...plan.filters);
 
     const tracker = new TestRunTracker(plan.leaves, runSink(run));
     let exitCode: number | null = null;
@@ -251,7 +246,7 @@ export class NikTestController implements vscode.Disposable {
     try {
       exitCode = await spawnNikTestStream(
         nikExe,
-        subArgs,
+        { profile: getActiveProfile(), clean, filters: plan.filters },
         workspaceRoot(),
         (ev) => tracker.handle(ev),
         token,

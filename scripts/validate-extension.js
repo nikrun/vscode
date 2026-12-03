@@ -38,7 +38,33 @@ for (const kb of pkg.contributes?.keybindings ?? []) {
   );
 }
 
-for (const cmd of ['nikrun.runTests', 'nikrun.runTestsClean', 'nikrun.refreshTests']) {
+// Every `nikrun.*` command the sources register or invoke (`registerCommand`, `executeCommand`,
+// `command:` of status items) must be contributed, and every contributed one registered: an
+// undeclared command has no title in the Command Palette and is missing from Keyboard Shortcuts.
+const commandRefPattern = /(registerCommand\(|executeCommand\(|command:)\s*'(nikrun\.[A-Za-z]+)'/g;
+const registeredCommands = new Set();
+for (const file of fs.readdirSync(path.join(rootDir, 'src'))) {
+  if (!file.endsWith('.ts') || file.endsWith('.test.ts')) {
+    continue;
+  }
+  const source = fs.readFileSync(path.join(rootDir, 'src', file), 'utf8');
+  for (const match of source.matchAll(commandRefPattern)) {
+    assert.ok(declaredCommands.has(match[2]), `src/${file} uses command '${match[2]}', which package.json does not contribute`);
+    if (match[1] === 'registerCommand(') {
+      registeredCommands.add(match[2]);
+    }
+  }
+}
+for (const cmd of declaredCommands) {
+  assert.ok(registeredCommands.has(cmd), `Contributed command '${cmd}' is never registered in src/`);
+}
+for (const entry of pkg.contributes?.menus?.commandPalette ?? []) {
+  assert.ok(declaredCommands.has(entry.command), `commandPalette entry references undeclared command '${entry.command}'`);
+  assert.ok(typeof entry.when === 'string' && entry.when.length > 0, `commandPalette entry '${entry.command}' needs a when clause`);
+}
+console.log('[PASS] Verified contributed commands match the sources');
+
+for (const cmd of ['nikrun.runTests','nikrun.runTestsClean', 'nikrun.refreshTests']) {
   assert.ok(declaredCommands.has(cmd), `Missing contributed command '${cmd}'`);
 }
 console.log('[PASS] Verified nik test commands');

@@ -127,8 +127,44 @@
       {
         "command": "nikrun.showOutput",
         "title": "Nikrun: Show Language Server Output"
+      },
+      {
+        "command": "nikrun.openManifest",
+        "title": "Nikrun: Open nik.yaml"
       }
     ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "nikrun.selectProfile",
+          "when": "nikrun.hasManifest"
+        },
+        {
+          "command": "nikrun.buildProject",
+          "when": "nikrun.hasManifest"
+        },
+        {
+          "command": "nikrun.cleanBuildProject",
+          "when": "nikrun.hasManifest"
+        },
+        {
+          "command": "nikrun.runTests",
+          "when": "nikrun.hasManifest"
+        },
+        {
+          "command": "nikrun.runTestsClean",
+          "when": "nikrun.hasManifest"
+        },
+        {
+          "command": "nikrun.refreshTests",
+          "when": "nikrun.hasManifest"
+        },
+        {
+          "command": "nikrun.openManifest",
+          "when": "nikrun.hasManifest"
+        }
+      ]
+    },
     "keybindings": [
       {
         "command": "nikrun.buildProject",

@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { nikCommandArgs, NikCommandOptions } from './nikArgs';
 import { parseNikJson } from './nikJson';
 
 export interface InstalledSdkItem {
@@ -285,18 +286,18 @@ export type TestStreamEvent =
     };
 
 /**
- * Spawns `nik test --json-stream` and invokes `onEvent` for every NDJSON line on stdout.
+ * Spawns `nik test --json-stream` with `options` and invokes `onEvent` for every NDJSON line on stdout.
  * Cancelling the token kills the process. Resolves with the exit code (null when killed).
  */
 export function spawnNikTestStream(
   nikExe: string,
-  subArgs: string[],
+  options: NikCommandOptions,
   cwd: string | undefined,
   onEvent: (event: TestStreamEvent) => void,
   token?: vscode.CancellationToken,
   onStderr?: (text: string) => void
 ): Promise<number | null> {
-  const args = buildGlobalNikArgs(['test', ...subArgs, '--json-stream']);
+  const args = buildGlobalNikArgs(nikCommandArgs('test', { ...options, flags: ['--json-stream'] }));
   return new Promise<number | null>((resolve, reject) => {
     const child = cp.spawn(nikExe, args, { cwd, windowsHide: true });
     let buffer = '';

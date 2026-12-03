@@ -70,6 +70,7 @@ vscode/
 │   ├── extension.ts                   # Extension activation & command registration
 │   ├── cli.ts                         # `nik` binary resolution & JSON command execution
 │   ├── nikJson.ts                     # Interpretation of `nik ... --json` responses & failures
+│   ├── nikArgs.ts                     # `nik build` / `nik test` command lines (filters after `--`)
 │   ├── lspClient.ts                   # `vscode-languageclient` lifecycle over `nik lsp --stdio`
 │   ├── lspSettings.ts                 # Which settings restart `nik lsp` or refresh the toolchain
 │   ├── crashRestarts.ts               # Restart policy for a crashed `nik lsp`

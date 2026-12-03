@@ -267,6 +267,10 @@ async function selectActiveProfile(): Promise<void> {
 }
 
 async function executeBuildTask(clean: boolean): Promise<void> {
+  if (!resolveNikExecutable()) {
+    await promptMissingCli();
+    return;
+  }
   const provider = new NikTaskProvider();
   const profile = getActiveProfile();
   const label = clean ? `build --clean (${profile})` : `build (${profile})`;

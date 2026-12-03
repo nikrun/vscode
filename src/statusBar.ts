@@ -101,6 +101,7 @@ export class NikStatusBar implements vscode.Disposable {
 
     const configuredFpc = readManifestFpcVersion(manifestPath);
 
+    this.toolchainItem.busy = true;
     try {
       const sdkList = await execNikJson<SdkListResponse>(nikExe, ['sdk', 'list']);
       if (seq !== this.refreshSeq) {
