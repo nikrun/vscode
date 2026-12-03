@@ -9,6 +9,7 @@
     { "include": "#attributes" },
     { "include": "#numbers" },
     { "include": "#routine-declaration" },
+    { "include": "#asm-block" },
     { "include": "#escaped-identifiers" },
     { "include": "#member-names" },
     { "include": "#keywords" },
@@ -20,10 +21,11 @@
       "patterns": [
         {
           "name": "meta.preprocessor.directive.pascal",
-          "begin": "\\{\\$",
+          "begin": "(?i)(\\{\\$)\\s*(?:(MODE|MODESWITCH|DEFINE|UNDEF|IFDEF|IFNDEF|IFOPT|IF|ELSEIF|ELIF|ELSE|ENDIF|IFEND|REGION|ENDREGION|MESSAGE|WARN|HINT|NOTE|FATAL|ERROR|STOP|INFO|LINK|LINKLIB|LINKFRAMEWORK|APPTYPE|CODEPAGE|PACKRECORDS|PACKENUM|PACKSET|ALIGN|MINENUMSIZE|SCOPEDENUMS|INCLUDE|INCLUDEPATH|UNITPATH|LIBRARYPATH|OBJECTPATH|RESOURCE|PUSH|POP|MACRO|INLINE|WARNINGS|NOTES|HINTS|OPTIMIZATION|RANGECHECKS|OVERFLOWCHECKS|ASMMODE|CALLING|GOTO|ASSERTIONS|LONGSTRINGS|IOCHECKS|OBJECTCHECKS|SMARTLINK|TYPEINFO|TYPEDADDRESS|EXTENDEDSYNTAX|WRITEABLECONST|BOOLEVAL|DEBUGINFO|STACKFRAMES|LOCALSYMBOLS|REFERENCEINFO|OPENSTRINGS|VARSTRINGCHECKS|INTERFACES|IMPLICITEXCEPTIONS|COPERATORS|POINTERMATH|SAFEFPUEXCEPTIONS|FPUTYPE|BITPACKING|STATIC|DESCRIPTION|VERSION|EXTENSION|[A-Z]\\d?)\\b)?",
           "end": "\\}",
           "beginCaptures": {
-            "0": { "name": "punctuation.definition.directive.begin.pascal" }
+            "1": { "name": "punctuation.definition.directive.begin.pascal" },
+            "2": { "name": "keyword.control.directive.pascal" }
           },
           "endCaptures": {
             "0": { "name": "punctuation.definition.directive.end.pascal" }
@@ -34,10 +36,11 @@
         },
         {
           "name": "meta.preprocessor.directive.pascal",
-          "begin": "\\(\\*\\$",
+          "begin": "(?i)(\\(\\*\\$)\\s*(?:(MODE|MODESWITCH|DEFINE|UNDEF|IFDEF|IFNDEF|IFOPT|IF|ELSEIF|ELIF|ELSE|ENDIF|IFEND|REGION|ENDREGION|MESSAGE|WARN|HINT|NOTE|FATAL|ERROR|STOP|INFO|LINK|LINKLIB|LINKFRAMEWORK|APPTYPE|CODEPAGE|PACKRECORDS|PACKENUM|PACKSET|ALIGN|MINENUMSIZE|SCOPEDENUMS|INCLUDE|INCLUDEPATH|UNITPATH|LIBRARYPATH|OBJECTPATH|RESOURCE|PUSH|POP|MACRO|INLINE|WARNINGS|NOTES|HINTS|OPTIMIZATION|RANGECHECKS|OVERFLOWCHECKS|ASMMODE|CALLING|GOTO|ASSERTIONS|LONGSTRINGS|IOCHECKS|OBJECTCHECKS|SMARTLINK|TYPEINFO|TYPEDADDRESS|EXTENDEDSYNTAX|WRITEABLECONST|BOOLEVAL|DEBUGINFO|STACKFRAMES|LOCALSYMBOLS|REFERENCEINFO|OPENSTRINGS|VARSTRINGCHECKS|INTERFACES|IMPLICITEXCEPTIONS|COPERATORS|POINTERMATH|SAFEFPUEXCEPTIONS|FPUTYPE|BITPACKING|STATIC|DESCRIPTION|VERSION|EXTENSION|[A-Z]\\d?)\\b)?",
           "end": "\\*\\)",
           "beginCaptures": {
-            "0": { "name": "punctuation.definition.directive.begin.pascal" }
+            "1": { "name": "punctuation.definition.directive.begin.pascal" },
+            "2": { "name": "keyword.control.directive.pascal" }
           },
           "endCaptures": {
             "0": { "name": "punctuation.definition.directive.end.pascal" }
@@ -52,7 +55,7 @@
       "patterns": [
         {
           "name": "keyword.control.directive.pascal",
-          "match": "(?i)\\b(MODE|MODESWITCH|DEFINE|UNDEF|IFDEF|IFNDEF|IFOPT|IF|ELSEIF|ELIF|ELSE|ENDIF|IFEND|REGION|ENDREGION|MESSAGE|WARN|HINT|NOTE|FATAL|ERROR|LINK|LINKLIB|APPTYPE|CODEPAGE|PACKRECORDS|PACKENUM|ALIGN|MINENUMSIZE|SCOPEDENUMS)\\b"
+          "match": "(?i)\\b[A-Z]\\d?(?=[+\\-]\\s*(?:,|\\}|\\*\\)|$))"
         },
         {
           "name": "support.function.directive.pascal",
@@ -124,7 +127,7 @@
     },
     "attributes": {
       "name": "meta.attribute.pascal",
-      "begin": "^\\s*\\[(?=\\s*[A-Za-z_][A-Za-z0-9_.]*\\s*(?:\\(|\\]|,))",
+      "begin": "^\\s*\\[(?=\\s*[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*\\s*(?:\\(|\\]|,))(?=(?:[^\\]']|'[^']*')*\\]\\s*(?:(?://.*|\\{[^}]*\\}|\\(\\*.*?\\*\\))\\s*)*$)",
       "beginCaptures": {
         "0": { "name": "punctuation.definition.attribute.begin.pascal" }
       },
@@ -188,18 +191,60 @@
       ]
     },
     "routine-declaration": {
-      "match": "(?i)\\b(procedure|function|constructor|destructor|operator)\\s+((?:[A-Za-z_][A-Za-z0-9_]*\\.)?)([A-Za-z_][A-Za-z0-9_]*)",
+      "match": "(?i)\\b(procedure|function|constructor|destructor|operator)\\s+(?!of\\b)((?:[A-Za-z_][A-Za-z0-9_]*(?:\\s*<(?:[^<>()]|<[^<>()]*>)*>)?\\s*\\.\\s*)*)([A-Za-z_][A-Za-z0-9_]*)",
       "captures": {
         "1": { "name": "keyword.other.routine.pascal" },
-        "2": { "name": "entity.name.type.class.pascal" },
+        "2": {
+          "name": "entity.name.type.class.pascal",
+          "patterns": [
+            { "name": "punctuation.accessor.pascal", "match": "\\." },
+            { "name": "punctuation.definition.typeparameters.pascal", "match": "[<>]" },
+            { "name": "punctuation.separator.pascal", "match": "," }
+          ]
+        },
         "3": { "name": "entity.name.function.pascal" }
       }
+    },
+    "asm-block": {
+      "name": "meta.block.asm.pascal",
+      "begin": "(?i)\\b(asm)\\b",
+      "beginCaptures": {
+        "1": { "name": "keyword.control.asm.pascal" }
+      },
+      "end": "(?i)\\b(end)\\b",
+      "endCaptures": {
+        "1": { "name": "keyword.control.pascal" }
+      },
+      "patterns": [
+        { "include": "#directives" },
+        { "include": "#comments" },
+        { "include": "#strings" },
+        {
+          "name": "entity.name.label.pascal",
+          "match": "@{1,2}[A-Za-z_][A-Za-z0-9_]*"
+        },
+        {
+          "name": "constant.numeric.hex.pascal",
+          "match": "\\$[0-9A-Fa-f]+\\b|\\b[0-9][0-9A-Fa-f]*[hH]\\b"
+        },
+        { "include": "#numbers" },
+        {
+          "match": "(?:^|(?<=[:;]))\\s*(?![Ee][Nn][Dd]\\b)([A-Za-z][A-Za-z0-9]*)\\b",
+          "captures": {
+            "1": { "name": "keyword.other.instruction.pascal" }
+          }
+        }
+      ]
     },
     "keywords": {
       "patterns": [
         {
           "name": "keyword.control.pascal",
           "match": "(?i)\\b(begin|end|if|then|else|case|of|for|to|downto|do|while|repeat|until|with|try|except|finally|on|raise|goto|exit|break|continue)\\b"
+        },
+        {
+          "name": "keyword.other.routine.pascal",
+          "match": "(?i)\\b(procedure|function|constructor|destructor|operator)\\b"
         },
         {
           "name": "keyword.other.module.pascal",
@@ -215,7 +260,7 @@
         },
         {
           "name": "keyword.other.modifiers.pascal",
-          "match": "(?i)\\b(cdecl|stdcall|register|pascal|safecall|winapi|external|forward|varargs|noreturn|deprecated|experimental|platform|unimplemented|absolute|reference)\\b"
+          "match": "(?i)\\b(cdecl|stdcall|register|pascal|safecall|winapi|external|forward|varargs|noreturn|assembler|nostackframe|deprecated|experimental|platform|unimplemented|absolute|reference)\\b"
         },
         {
           "name": "constant.language.pascal",
