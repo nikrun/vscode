@@ -7,13 +7,18 @@ export const LspClientId = 'nikrun';
 /** The setting vscode-languageclient reads (and applies live) for the JSON-RPC trace. */
 export const TraceServerSetting = `${LspClientId}.trace.server`;
 
+/** Settings that decide which `nik` binary runs: a change needs a new lookup. */
+export const BinarySettings: readonly string[] = ['nikrun.cliPath', 'nikrun.nikrunHome'];
+
 /** Settings that select the `nik` binary, its home or the profile: they change what `nik` reports. */
-export const ToolchainSettings: readonly string[] = ['nikrun.cliPath', 'nikrun.nikrunHome', 'nikrun.profile'];
+export const ToolchainSettings: readonly string[] = [...BinarySettings, 'nikrun.profile'];
 
 /** Settings that change how the `nik lsp` process is started: a change needs a server restart. */
 export const ServerSettings: readonly string[] = [...ToolchainSettings, 'nikrun.lsp.enabled', 'nikrun.lsp.logFile'];
 
 export interface SettingsImpact {
+  /** The `nik` binary must be looked up again. */
+  readonly binary: boolean;
   /** Status bar and Test Explorer must be refreshed. */
   readonly toolchain: boolean;
   /** The language server must be restarted (or started, or stopped). */
@@ -27,6 +32,7 @@ export interface SettingsImpact {
  */
 export function settingsImpact(affects: (section: string) => boolean): SettingsImpact {
   return {
+    binary: BinarySettings.some(affects),
     toolchain: ToolchainSettings.some(affects),
     server: ServerSettings.some(affects)
   };

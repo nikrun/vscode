@@ -13,21 +13,25 @@ describe('lspSettings', () => {
     assert.equal(TraceServerSetting, 'nikrun.trace.server');
   });
 
-  for (const key of ['nikrun.cliPath', 'nikrun.nikrunHome', 'nikrun.profile']) {
-    it(`refreshes and restarts the server for ${key}`, () => {
-      assert.deepEqual(settingsImpact(changeOf(key)), { toolchain: true, server: true });
+  for (const key of ['nikrun.cliPath', 'nikrun.nikrunHome']) {
+    it(`looks up nik again, refreshes and restarts the server for ${key}`, () => {
+      assert.deepEqual(settingsImpact(changeOf(key)), { binary: true, toolchain: true, server: true });
     });
   }
 
+  it('refreshes and restarts the server for nikrun.profile', () => {
+    assert.deepEqual(settingsImpact(changeOf('nikrun.profile')), { binary: false, toolchain: true, server: true });
+  });
+
   for (const key of ['nikrun.lsp.enabled', 'nikrun.lsp.logFile']) {
     it(`restarts only the server for ${key}`, () => {
-      assert.deepEqual(settingsImpact(changeOf(key)), { toolchain: false, server: true });
+      assert.deepEqual(settingsImpact(changeOf(key)), { binary: false, toolchain: false, server: true });
     });
   }
 
   for (const key of ['nikrun.trace.server', 'nikrun.test.autoRefresh', 'editor.tabSize']) {
     it(`neither refreshes nor restarts for ${key}`, () => {
-      assert.deepEqual(settingsImpact(changeOf(key)), { toolchain: false, server: false });
+      assert.deepEqual(settingsImpact(changeOf(key)), { binary: false, toolchain: false, server: false });
     });
   }
 });

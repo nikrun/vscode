@@ -7,7 +7,7 @@ import {
   formatShortCommit,
   getActiveProfile,
   getHostTargetOsCpu,
-  initCliContext,
+  invalidateNikExecutable,
   InitProjectResponse,
   RemoteSdkItem,
   RemoteSdkListResponse,
@@ -326,7 +326,6 @@ async function checkInitialOnboarding(): Promise<void> {
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
-  initCliContext(context);
   lspManager = new NikLspManager();
   statusBar = new NikStatusBar((line) => lspManager?.log(line));
   const taskProvider = new NikTaskProvider();
@@ -340,6 +339,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand('nikrun.initProject', initWorkspaceProject),
     vscode.commands.registerCommand('nikrun.openManifest', openWorkspaceManifest),
     vscode.commands.registerCommand('nikrun.restartLanguageServer', async () => {
+      invalidateNikExecutable();
       await statusBar?.refresh();
       const ok = await restartOrStartLsp();
       if (ok) {
@@ -391,6 +391,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     // `nikrun.test.autoRefresh` on every change.
     vscode.workspace.onDidChangeConfiguration(async (e) => {
       const impact = settingsImpact((section) => e.affectsConfiguration(section));
+      if (impact.binary) {
+        invalidateNikExecutable();
+      }
       if (impact.toolchain) {
         await statusBar?.refresh();
         testController?.scheduleRefresh(true);

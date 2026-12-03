@@ -20,4 +20,5 @@ changelog:
         - 'Leave `Ctrl+Shift+B` to your own default build task: in a project with `nik.yaml` the key now runs the default build task configured in `tasks.json` and builds with `nik build` only when there is none (before, it always ran `nik build` and ignored the configured default)'
       removed:
         - 'Remove the bundled JSON schema for `nik.yaml` that insider builds contributed to the YAML extension: it disagreed with `nik` (for example it rejected `windows:` and accepted invalid targets) and doubled the diagnostics of `nik lsp`, which alone validates `nik.yaml` and provides its hover and completion'
-      security: []
+      security:
+        - 'Run only the `nik` binary you chose: the extension now uses `nikrun.cliPath`, else `bin/nik` in the Nikrun home (`nikrun.nikrunHome`, `NIKRUN_HOME` or `~/.nikrun`), else `PATH` (before, it also ran a `nik` binary from `.nik/bin` or `cli/.nik/bin` inside or next to the opened folders and next to the extension, so an opened repository could make VS Code run a binary it ships), and it looks the binary up once instead of on every status refresh, build and test run'

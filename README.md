@@ -44,7 +44,7 @@
 
 ## Quick Start
 
-1. **Install the `nik` CLI** in user scope (`~/.nikrun` — no administrator or root rights required):
+1. **Install the `nik` CLI** in user scope (`~/.nikrun` — no administrator or root rights required). The extension finds it there or on `PATH`; set `nikrun.cliPath` to use another `nik` binary:
    - **Windows (PowerShell):** `irm https://nikrun.dev/install.ps1 | iex`
    - **Linux & macOS:** `curl -fsSL https://nikrun.dev/install.sh | bash`
 2. **Install a Free Pascal SDK** (or let **Nikrun for VS Code** prompt to install the pinned SDK automatically when opening a project):
@@ -68,7 +68,8 @@ vscode/
 ├── scripts/                           # esbuild bundler, brand sync & VSIX validation scripts
 ├── src/
 │   ├── extension.ts                   # Extension activation & command registration
-│   ├── cli.ts                         # `nik` binary resolution & JSON command execution
+│   ├── cli.ts                         # `nik` JSON command execution & SDK/test response types
+│   ├── nikExecutable.ts               # Where the `nik` binary is looked up (`nikrun.cliPath`, Nikrun home, `PATH`)
 │   ├── nikJson.ts                     # Interpretation of `nik ... --json` responses & failures
 │   ├── nikArgs.ts                     # `nik build` / `nik test` command lines (filters after `--`)
 │   ├── buildKey.ts                    # `Ctrl+Shift+B`: the user's default build task, else `nik build`
@@ -114,6 +115,7 @@ vscode/
    .\build.ps1
    ```
 3. Open this repository (or the parent `nikrun.code-workspace`) in VS Code and press **`F5`** (*Run Nikrun for VS Code Extension*) to launch an Extension Development Host window.
+4. To try the extension with a `nik` you built yourself without `-Install`, set **`nikrun.cliPath`** to the absolute path of that binary (`.nik\bin\nik.exe` in your `cli` checkout) in the user settings of the Extension Development Host. Without it the extension uses `bin/nik` in the Nikrun home (`nikrun.nikrunHome`, `NIKRUN_HOME` or `~/.nikrun`) and then `PATH`; it never runs a `nik` binary found in the opened workspace folders.
 
 ---
 

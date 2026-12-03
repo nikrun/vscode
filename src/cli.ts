@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { nikCommandArgs, NikCommandOptions } from './nikArgs';
+import { findNikExecutable, NikExecutableCache, NikLookup } from './nikExecutable';
 import { parseNikJson } from './nikJson';
 
 export interface InstalledSdkItem {
@@ -64,25 +65,19 @@ export interface RemoteSdkListResponse {
   sdks: RemoteSdkItem[];
 }
 
-let extPath = '';
-let isDevExtensionHost = false;
-
-export function initCliContext(context: vscode.ExtensionContext): void {
-  extPath = context.extensionPath;
-  isDevExtensionHost = context.extensionMode === vscode.ExtensionMode.Development;
+function nikrunSetting(key: string): string {
+  return (vscode.workspace.getConfiguration('nikrun').get<string>(key) ?? '').trim();
 }
 
-export function getConfiguredNikrunHome(): string {
-  const cfg = vscode.workspace.getConfiguration('nikrun');
-  const explicitHome = (cfg.get<string>('nikrunHome') ?? '').trim();
-  if (explicitHome.length > 0) {
-    return explicitHome;
-  }
-  const envHome = (process.env.NIKRUN_HOME ?? '').trim();
-  if (envHome.length > 0) {
-    return envHome;
-  }
-  return path.join(os.homedir(), '.nikrun');
+function currentLookup(): NikLookup {
+  return {
+    platform: process.platform,
+    cliPath: nikrunSetting('cliPath'),
+    nikrunHomeSetting: nikrunSetting('nikrunHome'),
+    nikrunHomeEnv: process.env.NIKRUN_HOME,
+    homeDir: os.homedir(),
+    pathEnv: process.env.PATH
+  };
 }
 
 export function getActiveProfile(): string {
@@ -93,80 +88,33 @@ export function getActiveProfile(): string {
 
 function isExecutableFile(candidate: string): boolean {
   try {
-    const stat = fs.statSync(candidate);
-    return stat.isFile();
+    return fs.statSync(candidate).isFile();
   } catch {
     return false;
   }
 }
 
+const nikExecutable = new NikExecutableCache(
+  () => findNikExecutable(currentLookup(), isExecutableFile),
+  isExecutableFile
+);
+
+/**
+ * The `nik` binary: `nikrun.cliPath`, else `bin/` of the Nikrun home, else `PATH` (see
+ * nikExecutable.ts). The result is cached until `invalidateNikExecutable()`.
+ */
 export function resolveNikExecutable(): string | undefined {
-  const exeName = process.platform === 'win32' ? 'nik.exe' : 'nik';
-  const cfg = vscode.workspace.getConfiguration('nikrun');
-  const configuredPath = (cfg.get<string>('cliPath') ?? '').trim();
+  return nikExecutable.get();
+}
 
-  if (configuredPath.length > 0) {
-    return isExecutableFile(configuredPath) ? configuredPath : undefined;
-  }
-
-  // In Extension Development Host (F5), prefer the sibling repo/worktree cli/.nik/bin/nik(.exe)
-  // so local development always tests the freshly built CLI binary even if ~/.nikrun/bin/nik is older.
-  if (isDevExtensionHost && extPath.length > 0) {
-    const siblingCliBin = path.join(path.dirname(extPath), 'cli', '.nik', 'bin', exeName);
-    if (isExecutableFile(siblingCliBin)) {
-      return siblingCliBin;
-    }
-  }
-
-  // 1. User-scope ~/.nikrun/bin/nik(.exe)
-  const nikHomeBin = path.join(getConfiguredNikrunHome(), 'bin', exeName);
-  if (isExecutableFile(nikHomeBin)) {
-    return nikHomeBin;
-  }
-
-  // 2. Sibling cli/.nik/bin/nik(.exe) next to extension or open workspace folders
-  if (extPath.length > 0) {
-    const siblingCliBin = path.join(path.dirname(extPath), 'cli', '.nik', 'bin', exeName);
-    if (isExecutableFile(siblingCliBin)) {
-      return siblingCliBin;
-    }
-  }
-  for (const folder of vscode.workspace.workspaceFolders ?? []) {
-    if (fs.existsSync(path.join(folder.uri.fsPath, 'src', 'nik.pas'))) {
-      const cliRepoBin = path.join(folder.uri.fsPath, '.nik', 'bin', exeName);
-      if (isExecutableFile(cliRepoBin)) {
-        return cliRepoBin;
-      }
-    }
-    const localCliBin = path.join(folder.uri.fsPath, 'cli', '.nik', 'bin', exeName);
-    if (isExecutableFile(localCliBin)) {
-      return localCliBin;
-    }
-    const parentCliBin = path.join(path.dirname(folder.uri.fsPath), 'cli', '.nik', 'bin', exeName);
-    if (isExecutableFile(parentCliBin)) {
-      return parentCliBin;
-    }
-  }
-
-  // 3. System PATH lookup
-  const pathEnv = process.env.PATH ?? '';
-  for (const dir of pathEnv.split(path.delimiter)) {
-    if (!dir) {
-      continue;
-    }
-    const cand = path.join(dir, exeName);
-    if (isExecutableFile(cand)) {
-      return cand;
-    }
-  }
-
-  return undefined;
+/** Forgets the cached `nik` binary; the next use looks it up again. */
+export function invalidateNikExecutable(): void {
+  nikExecutable.invalidate();
 }
 
 export function buildGlobalNikArgs(subArgs: string[], includeNoColor = true): string[] {
   const args: string[] = includeNoColor ? ['--no-color'] : [];
-  const cfg = vscode.workspace.getConfiguration('nikrun');
-  const explicitHome = (cfg.get<string>('nikrunHome') ?? '').trim();
+  const explicitHome = nikrunSetting('nikrunHome');
   if (explicitHome.length > 0) {
     args.push('--nikrun-home', explicitHome);
   }

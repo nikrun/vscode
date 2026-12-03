@@ -74,6 +74,20 @@ assert.deepStrictEqual(
 );
 console.log('[PASS] Verified Ctrl+Shift+B leaves the default build task to the user');
 
+// Settings that name a program or file the extension runs or writes must not come from an
+// untrusted workspace: they are machine-overridable, the extension does not run in Restricted Mode,
+// and they stay restricted should the extension ever support Restricted Mode in a limited way.
+const untrusted = pkg.capabilities?.untrustedWorkspaces;
+assert.strictEqual(untrusted?.supported, false, 'capabilities.untrustedWorkspaces.supported must be false');
+assert.ok(typeof untrusted.description === 'string' && untrusted.description.length > 0, 'capabilities.untrustedWorkspaces needs a description');
+const settingProperties = pkg.contributes?.configuration?.properties ?? {};
+for (const key of ['nikrun.cliPath', 'nikrun.nikrunHome', 'nikrun.lsp.logFile']) {
+  assert.ok(settingProperties[key], `Missing setting '${key}'`);
+  assert.strictEqual(settingProperties[key].scope, 'machine-overridable', `Setting '${key}' must have scope machine-overridable`);
+  assert.ok((untrusted.restrictedConfigurations ?? []).includes(key), `Setting '${key}' must be listed in restrictedConfigurations`);
+}
+console.log('[PASS] Verified the nik binary settings are protected from untrusted workspaces');
+
 for (const cmd of ['nikrun.runTests','nikrun.runTestsClean', 'nikrun.refreshTests']) {
   assert.ok(declaredCommands.has(cmd), `Missing contributed command '${cmd}'`);
 }

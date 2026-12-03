@@ -44,6 +44,17 @@
     "onLanguage:objectpascal"
   ],
   "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Nikrun runs the `nik` CLI, which compiles and runs the code of the workspace.",
+      "restrictedConfigurations": [
+        "nikrun.cliPath",
+        "nikrun.nikrunHome",
+        "nikrun.lsp.logFile"
+      ]
+    }
+  },
   "contributes": {
     "icons": {
       "nikrun-icon": {
@@ -259,11 +270,13 @@
         "nikrun.cliPath": {
           "type": "string",
           "default": "",
-          "description": "Explicit path to the `nik` CLI executable. When empty, resolves `~/.nikrun/bin/nik` (or `$NIKRUN_HOME/bin/nik`) and `PATH` automatically."
+          "scope": "machine-overridable",
+          "description": "Explicit path to the `nik` CLI executable, for example a `nik` built from source. When empty, uses `bin/nik` in the Nikrun home (`nikrun.nikrunHome`, `NIKRUN_HOME` or `~/.nikrun`), then `PATH`. Folders of the workspace are never searched."
         },
         "nikrun.nikrunHome": {
           "type": "string",
           "default": "",
+          "scope": "machine-overridable",
           "description": "Optional override for `--nikrun-home` / `NIKRUN_HOME` (defaults to `~/.nikrun`)."
         },
         "nikrun.profile": {
@@ -279,6 +292,7 @@
         "nikrun.lsp.logFile": {
           "type": "string",
           "default": "",
+          "scope": "machine-overridable",
           "description": "Optional file path passed to `nik lsp --log-file` for JSON-RPC protocol debugging."
         },
         "nikrun.trace.server": {
