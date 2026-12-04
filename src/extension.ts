@@ -1,3 +1,4 @@
+import * as path from 'path';
 import * as vscode from 'vscode';
 import {
   buildGlobalNikArgs,
@@ -321,9 +322,22 @@ function configuredTaskLists(): unknown[] {
   return lists;
 }
 
+/**
+ * The path of the active file relative to its workspace folder, as VS Code matches the file
+ * pattern of a pattern default build task against it; undefined outside a workspace folder.
+ */
+function activeFileInFolder(): string | undefined {
+  const uri = vscode.window.activeTextEditor?.document.uri;
+  const folder = uri ? vscode.workspace.getWorkspaceFolder(uri) : undefined;
+  if (!uri || !folder) {
+    return undefined;
+  }
+  return path.posix.relative(folder.uri.path, uri.path);
+}
+
 /** Ctrl+Shift+B in a Nikrun project: the user's own default build task wins over `nik build`. */
 async function runBuildKey(): Promise<void> {
-  if (hasDefaultBuildTask(configuredTaskLists())) {
+  if (hasDefaultBuildTask(configuredTaskLists(), activeFileInFolder())) {
     await vscode.commands.executeCommand('workbench.action.tasks.build');
     return;
   }
