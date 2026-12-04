@@ -162,6 +162,9 @@ assert.deepStrictEqual(
 for (const key of lspSettings.ServerSettings) {
   assert.ok(key in contributedSettings, `Server restart setting '${key}' is not contributed`);
 }
+// `nik lsp` checks the project on save unless started with --no-project-check
+assert.strictEqual(contributedSettings['nikrun.lsp.checkProjectOnSave']?.type, 'boolean', 'nikrun.lsp.checkProjectOnSave must be a boolean');
+assert.strictEqual(contributedSettings['nikrun.lsp.checkProjectOnSave']?.default, true, 'nikrun.lsp.checkProjectOnSave must default to true');
 console.log('[PASS] Verified language server settings');
 
 // `nik lsp` is the only source of nik.yaml diagnostics, hover and completion; a bundled JSON

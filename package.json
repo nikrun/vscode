@@ -303,6 +303,11 @@
           "scope": "machine-overridable",
           "description": "Optional file path passed to `nik lsp --log-file` for JSON-RPC protocol debugging."
         },
+        "nikrun.lsp.checkProjectOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Check the whole project after each save, as `nik build` compiles it (a package: the test runner of `nik test`), so the Problems panel also shows errors in files that no open file reaches. `false` starts `nik lsp --no-project-check` (requires `nik` 0.5.0 or newer)."
+        },
         "nikrun.trace.server": {
           "type": "string",
           "enum": [

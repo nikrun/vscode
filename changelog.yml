@@ -8,6 +8,7 @@ changelog:
         - 'Add Object Pascal TextMate grammar (`&`-escaped identifiers, `.Member` accessors, directives, attributes) and instant zero-dialog `Ctrl+Shift+B` build execution'
         - 'Add Test Explorer support for `nik test` (test discovery via `nik test --list --json`, runs via `nik test --json-stream`), `nikrun.runTests` / `nikrun.runTestsClean` / `nikrun.refreshTests` commands, the `nikrun.test.autoRefresh` setting, and a `test` task command in the `Test` task group'
         - 'Bundle the extension with `esbuild` and generate CycloneDX JSON SBOMs (`*-sbom.cdx.json`) during builds'
+        - 'Add the `nikrun.lsp.checkProjectOnSave` setting (on by default): `nik lsp` checks the whole project after each save, so the Problems panel also shows errors in files that no open file reaches; turning it off restarts the server with `--no-project-check`'
       changed: []
       deprecated: []
       fixed:

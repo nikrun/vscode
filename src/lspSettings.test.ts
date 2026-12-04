@@ -23,7 +23,7 @@ describe('lspSettings', () => {
     assert.deepEqual(settingsImpact(changeOf('nikrun.profile')), { binary: false, toolchain: true, server: true });
   });
 
-  for (const key of ['nikrun.lsp.enabled', 'nikrun.lsp.logFile']) {
+  for (const key of ['nikrun.lsp.enabled', 'nikrun.lsp.logFile', 'nikrun.lsp.checkProjectOnSave']) {
     it(`restarts only the server for ${key}`, () => {
       assert.deepEqual(settingsImpact(changeOf(key)), { binary: false, toolchain: false, server: true });
     });

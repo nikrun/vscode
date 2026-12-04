@@ -37,6 +37,35 @@ export function nikCommandArgs(command: 'build' | 'test', options: NikCommandOpt
   return args;
 }
 
+/** The options `nik lsp` is started with (global options such as `--nikrun-home` are added separately). */
+export interface NikLspOptions {
+  readonly profile: string;
+  /** `nik.yaml` of the active project. */
+  readonly manifest?: string;
+  readonly logFile?: string;
+  /**
+   * `nikrun.lsp.checkProjectOnSave`. Only `false` adds an option (`--no-project-check`), so the default
+   * still starts a `nik` that does not know it.
+   */
+  readonly checkProjectOnSave?: boolean;
+}
+
+export function nikLspArgs(options: NikLspOptions): string[] {
+  const args: string[] = ['lsp', '--stdio', '--profile', options.profile];
+  const manifest = (options.manifest ?? '').trim();
+  if (manifest.length > 0) {
+    args.push('--manifest', manifest);
+  }
+  const logFile = (options.logFile ?? '').trim();
+  if (logFile.length > 0) {
+    args.push('--log-file', logFile);
+  }
+  if (options.checkProjectOnSave === false) {
+    args.push('--no-project-check');
+  }
+  return args;
+}
+
 /** The fields of a `nik` task definition (tasks.json or provided) that make up its command line. */
 export interface NikTaskArgsDefinition {
   readonly command: 'build' | 'test';
