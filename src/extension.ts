@@ -374,7 +374,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   lspManager = new NikLspManager(activeProject);
   statusBar = new NikStatusBar((line) => lspManager?.log(line), activeProject);
-  taskProvider = new NikTaskProvider((folder) => (folder ? tracker.projectIn(folder) : tracker.active));
+  taskProvider = new NikTaskProvider(
+    (folder) => (folder ? tracker.projectIn(folder) : tracker.active),
+    () => tracker.projects
+  );
   testController = new NikTestController(activeProject);
 
   context.subscriptions.push(

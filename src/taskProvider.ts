@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { buildGlobalNikArgs, getActiveProfile, resolveNikExecutable } from './cli';
 import { nikTaskArgs } from './nikArgs';
-import { Project, taskDirectory } from './projectRoot';
+import { Project, providedTaskTargets, ProvidedTaskTarget, taskDirectory } from './projectRoot';
 
 /** The active project for `undefined`, else the project for `nik` started in that workspace folder. */
 export type ProjectLookup = (folder?: string) => Project | undefined;
@@ -40,35 +40,35 @@ interface NikTaskDefinition extends vscode.TaskDefinition {
 export class NikTaskProvider implements vscode.TaskProvider {
   public static readonly NikTaskType = 'nik';
 
-  constructor(private readonly projectFor: ProjectLookup) {}
+  constructor(
+    private readonly projectFor: ProjectLookup,
+    private readonly allProjects: () => readonly Project[]
+  ) {}
 
+  /** Build and test tasks for each project of the workspace (see `providedTaskTargets`). */
   public provideTasks(): vscode.ProviderResult<vscode.Task[]> {
+    return providedTaskTargets(this.allProjects()).flatMap((target) => this.tasksFor(target));
+  }
+
+  private tasksFor(target: ProvidedTaskTarget): vscode.Task[] {
     const activeProfile = getActiveProfile();
-    const tasks: vscode.Task[] = [
-      this.createBuildTask(`build (${activeProfile})`, {
-        type: NikTaskProvider.NikTaskType,
-        command: 'build',
-        profile: activeProfile
-      }),
-      this.createBuildTask(`build --clean (${activeProfile})`, {
-        type: NikTaskProvider.NikTaskType,
-        command: 'build',
-        profile: activeProfile,
-        clean: true
-      }),
-      this.createTestTask(`test (${activeProfile})`, {
-        type: NikTaskProvider.NikTaskType,
-        command: 'test',
-        profile: activeProfile
-      }),
-      this.createTestTask(`test --clean (${activeProfile})`, {
-        type: NikTaskProvider.NikTaskType,
-        command: 'test',
-        profile: activeProfile,
-        clean: true
-      })
+    const suffix = target.projectName ? ` - ${target.projectName}` : '';
+    const scope =
+      (target.folder ? vscode.workspace.getWorkspaceFolder(vscode.Uri.file(target.folder)) : undefined) ??
+      vscode.TaskScope.Workspace;
+    const definition = (command: 'build' | 'test', clean: boolean): NikTaskDefinition => ({
+      type: NikTaskProvider.NikTaskType,
+      command,
+      profile: activeProfile,
+      ...(clean ? { clean } : {}),
+      ...(target.manifest ? { manifest: target.manifest } : {})
+    });
+    return [
+      this.createBuildTask(`build (${activeProfile})${suffix}`, definition('build', false), scope),
+      this.createBuildTask(`build --clean (${activeProfile})${suffix}`, definition('build', true), scope),
+      this.createTestTask(`test (${activeProfile})${suffix}`, definition('test', false), scope),
+      this.createTestTask(`test --clean (${activeProfile})${suffix}`, definition('test', true), scope)
     ];
-    return tasks;
   }
 
   public resolveTask(task: vscode.Task): vscode.ProviderResult<vscode.Task> {

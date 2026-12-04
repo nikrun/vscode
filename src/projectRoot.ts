@@ -250,3 +250,32 @@ export function projectLocation(project: Project, folderCount: number): string |
   }
   return project.relativeDir.length > 0 ? `${folderName(project)}/${project.relativeDir}` : folderName(project);
 }
+
+/** Where a set of provided `nik` tasks runs: one set per project. */
+export interface ProvidedTaskTarget {
+  /** The workspace folder of the tasks; undefined without a project (the workspace as a whole). */
+  readonly folder?: string;
+  /**
+   * `manifest` of the task definition: the project directory relative to the folder (`.` for its
+   * root when the workspace has several projects); undefined for the only project in its root.
+   */
+  readonly manifest?: string;
+  /** Appended to the labels when the workspace has several projects. */
+  readonly projectName?: string;
+}
+
+/**
+ * The provided `nik` tasks of the workspace: one set per project, bound to its folder and
+ * directory, so a task runs in its own project whichever project is active when it starts (also
+ * when VS Code runs it again). Without a project, one set for the workspace.
+ */
+export function providedTaskTargets(projects: readonly Project[]): ProvidedTaskTarget[] {
+  if (projects.length === 0) {
+    return [{}];
+  }
+  return projects.map((project) => ({
+    folder: project.folder,
+    manifest: project.relativeDir.length > 0 ? project.relativeDir : projects.length > 1 ? '.' : undefined,
+    projectName: projects.length > 1 ? projectName(project) : undefined
+  }));
+}
