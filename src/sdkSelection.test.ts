@@ -6,6 +6,7 @@ import {
   pickHostRemoteEntry,
   RemoteSdkEntry,
   sdkHostTarget,
+  sdkInstallArgs,
   sdkPickItem
 } from './sdkSelection';
 
@@ -181,5 +182,23 @@ describe('sdkPickItem', () => {
 
   it('offers nothing for a version without a build for the host', () => {
     assert.equal(sdkPickItem([entry('aarch64-darwin', 'a', '2026-01-01')], '3.2.2', host), undefined);
+  });
+});
+
+describe('sdkInstallArgs', () => {
+  it('installs the build for this machine without a target', () => {
+    assert.deepEqual(sdkInstallArgs('3.3.1'), ['install', '3.3.1']);
+    assert.deepEqual(sdkInstallArgs('3.3.1', ''), ['install', '3.3.1']);
+  });
+
+  it('installs the build for a target given as triplet', () => {
+    assert.deepEqual(sdkInstallArgs('3.3.1', 'x86_64-linux'), ['install', '3.3.1', '--os', 'linux', '--arch', 'x86_64']);
+    assert.deepEqual(sdkInstallArgs('3.2.2', 'aarch64-darwin'), ['install', '3.2.2', '--os', 'darwin', '--arch', 'aarch64']);
+  });
+
+  it('ignores a target that is no triplet', () => {
+    assert.deepEqual(sdkInstallArgs('3.3.1', 'native'), ['install', '3.3.1']);
+    assert.deepEqual(sdkInstallArgs('3.3.1', '-linux'), ['install', '3.3.1']);
+    assert.deepEqual(sdkInstallArgs('3.3.1', 'x86_64-'), ['install', '3.3.1']);
   });
 });

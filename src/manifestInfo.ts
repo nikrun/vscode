@@ -167,6 +167,8 @@ export function toolchainStatus(info: ManifestInfo): ToolchainStatus {
     };
   }
   if (!sdkInstalled || !sdkId) {
+    // A cross target needs the SDK for that target, not the one for this machine
+    const cross = targetTriplet !== info.resolved.hostTriplet;
     return {
       severity: 'warning',
       text: `FPC ${fpcVersion} not installed`,
@@ -174,8 +176,10 @@ export function toolchainStatus(info: ManifestInfo): ToolchainStatus {
       command: {
         command: 'nikrun.installSdk',
         title: 'Install SDK',
-        tooltip: `Install Free Pascal ${fpcVersion} into ~/.nikrun`,
-        arguments: [fpcVersion]
+        tooltip: cross
+          ? `Install Free Pascal ${fpcVersion} for ${targetTriplet} into ~/.nikrun`
+          : `Install Free Pascal ${fpcVersion} into ~/.nikrun`,
+        arguments: cross ? [fpcVersion, targetTriplet] : [fpcVersion]
       },
       sdkMissing: true,
       undefinedProfile: false

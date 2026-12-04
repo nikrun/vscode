@@ -18,7 +18,7 @@ import { nikLacksManifestCommand, nikTooOldMessage } from './manifestInfo';
 import { errorMessage } from './nikJson';
 import { folderName, ManifestGlob, Project, projectName } from './projectRoot';
 import { ProjectTracker } from './projectTracker';
-import { hostTriplets, SdkPickItem, sdkPickItem } from './sdkSelection';
+import { hostTriplets, sdkInstallArgs, SdkPickItem, sdkPickItem } from './sdkSelection';
 import { NikStatusBar } from './statusBar';
 import { NikTaskProvider } from './taskProvider';
 import { NikTestController } from './testController';
@@ -76,10 +76,10 @@ async function executeSdkTask(nikExe: string, sdkArgs: string[], label: string):
   await vscode.tasks.executeTask(task);
 }
 
-async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string): Promise<void> {
+async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string, target?: string): Promise<void> {
   if (preselectedVersion && preselectedVersion.trim().length > 0) {
     const ver = preselectedVersion.trim();
-    await executeSdkTask(nikExe, ['install', ver], `sdk install ${ver}`);
+    await executeSdkTask(nikExe, sdkInstallArgs(ver, target), target ? `sdk install ${ver} (${target})` : `sdk install ${ver}`);
     return;
   }
 
@@ -123,13 +123,13 @@ async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string)
   }
 }
 
-async function installOrBrowseSdk(preselectedVersion?: string): Promise<void> {
+async function installOrBrowseSdk(preselectedVersion?: string, target?: string): Promise<void> {
   const nikExe = resolveNikExecutable();
   if (!nikExe) {
     await promptMissingCli();
     return;
   }
-  await promptInstallSdkFlow(nikExe, preselectedVersion);
+  await promptInstallSdkFlow(nikExe, preselectedVersion, target);
 }
 
 async function runUpdateInstalledSdks(): Promise<void> {
@@ -378,8 +378,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         void vscode.window.showInformationMessage('Nikrun: Language Server restarted.');
       }
     }),
-    vscode.commands.registerCommand('nikrun.installSdk', (preselectedVersion?: unknown) =>
-      installOrBrowseSdk(typeof preselectedVersion === 'string' ? preselectedVersion : undefined)
+    vscode.commands.registerCommand('nikrun.installSdk', (preselectedVersion?: unknown, target?: unknown) =>
+      installOrBrowseSdk(
+        typeof preselectedVersion === 'string' ? preselectedVersion : undefined,
+        typeof target === 'string' ? target : undefined
+      )
     ),
     vscode.commands.registerCommand('nikrun.updateSdks', runUpdateInstalledSdks),
     vscode.commands.registerCommand('nikrun.selectProfile', selectActiveProfile),
