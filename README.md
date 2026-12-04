@@ -68,7 +68,7 @@ vscode/
 ├── brand/                             # Shared Nikrun brand & icon assets (Git submodule)
 ├── build-lib/                         # Shared Nikrun build & release library (Git submodule)
 ├── images/                            # Extension icon, file icons & status-bar icon font
-├── scripts/                           # esbuild bundler, brand sync & VSIX validation scripts
+├── scripts/                           # esbuild bundler, brand sync, VSIX validation & Extension Host test scripts
 ├── src/
 │   ├── extension.ts                   # Extension activation & command registration
 │   ├── cli.ts                         # `nik` JSON command execution & SDK/test response types
@@ -92,7 +92,8 @@ vscode/
 │   ├── testRunState.ts                # `nik test --json-stream` events → test results
 │   ├── refreshQueue.ts                # Serialized Test Explorer refreshes
 │   ├── version.ts                     # Build/channel version metadata
-│   └── *.test.ts                      # `node:test` unit tests (pure modules, folding markers, TextMate grammar)
+│   ├── *.test.ts                      # `node:test` unit tests (pure modules, folding markers, TextMate grammar)
+│   └── integration/                   # Extension Host tests in a real VS Code (`npm run integration`)
 ├── syntaxes/
 │   └── objectpascal.tmLanguage.json   # Modern Object Pascal TextMate grammar
 ├── language-configuration.json        # Brackets, comments, folding & indentation rules
@@ -123,7 +124,12 @@ vscode/
    .\build.ps1
    ```
 3. Open this repository (or the parent `nikrun.code-workspace`) in VS Code and press **`F5`** (*Run Nikrun for VS Code Extension*) to launch an Extension Development Host window.
-4. To try the extension with a `nik` you built yourself without `-Install`, set **`nikrun.cliPath`** to the absolute path of that binary (`.nik\bin\nik.exe` in your `cli` checkout) in the user settings of the Extension Development Host. Without it the extension uses `bin/nik` in the Nikrun home (`nikrun.nikrunHome`, `NIKRUN_HOME` or `~/.nikrun`) and then `PATH`; it never runs a `nik` binary found in the opened workspace folders.
+4. Run the Extension Host tests: they start a real VS Code with its own user data on a generated workspace (two projects, a user `tasks.json`) and check activation, commands, the `nik` tasks, `Ctrl+Shift+B` and the diagnostics of `nik lsp`. They build with the `nik` on `PATH` (or `NIKRUN_NIK_EXE`), which needs the Free Pascal 3.3.1 SDK (`NIKRUN_TEST_FPC` picks another version). `NIKRUN_VSCODE_EXE` runs an installed VS Code instead of downloading one into `.vscode-test`:
+   ```powershell
+   $env:NIKRUN_VSCODE_EXE = "$env:LOCALAPPDATAProgramsMicrosoft VS CodeCode.exe"
+   npm run integration
+   ```
+5. To try the extension with a `nik` you built yourself without `-Install`, set **`nikrun.cliPath`** to the absolute path of that binary (`.nik\bin\nik.exe` in your `cli` checkout) in the user settings of the Extension Development Host. Without it the extension uses `bin/nik` in the Nikrun home (`nikrun.nikrunHome`, `NIKRUN_HOME` or `~/.nikrun`) and then `PATH`; it never runs a `nik` binary found in the opened workspace folders.
 
 ---
 

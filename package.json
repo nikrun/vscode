@@ -335,7 +335,8 @@
     "compile": "npm run sync-brand && tsc -p ./ && npm run bundle:dev",
     "watch": "npm run sync-brand && node scripts/bundle.js --watch",
     "unit": "node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 \"out/*.test.js\"",
-    "test": "npm run clean && npm run compile && npm run unit && node scripts/validate-extension.js"
+    "test": "npm run clean && npm run compile && npm run unit && node scripts/validate-extension.js",
+    "integration": "npm run compile && node scripts/integration.js"
   },
   "dependencies": {
     "vscode-languageclient": "^9.0.1"
@@ -343,6 +344,7 @@
   "devDependencies": {
     "@types/node": "^20.11.0",
     "@types/vscode": "^1.85.0",
+    "@vscode/test-electron": "^3.1.0",
     "esbuild": "^0.28.2",
     "typescript": "^5.4.0"
   }
