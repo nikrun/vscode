@@ -110,12 +110,19 @@ export function isZeroConfigDebugRequest(raw: DapLaunchConfigInput): boolean {
   return !raw.type && !raw.request && !raw.name;
 }
 
-/** Builds a launch configuration from the active Nikrun project for zero-config F5 debugging. */
-export function zeroConfigLaunch(project: Project | undefined): Record<string, unknown> | undefined {
+/**
+ * Builds a launch configuration from the active Nikrun project for zero-config F5 debugging. `request`
+ * is what VS Code sent: its fields (`noDebug` for Run Without Debugging) are kept.
+ */
+export function zeroConfigLaunch(
+  project: Project | undefined,
+  request: DapLaunchConfigInput = {}
+): Record<string, unknown> | undefined {
   if (!project) {
     return undefined;
   }
   return {
+    ...request,
     type: NikDebugType,
     request: 'launch',
     name: 'Debug Nikrun Project',

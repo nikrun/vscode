@@ -74,7 +74,7 @@ export class NikDebugConfigurationProvider implements vscode.DebugConfigurationP
   ): vscode.ProviderResult<vscode.DebugConfiguration> {
     if (isZeroConfigDebugRequest(config)) {
       const project = this.projectFor(folder?.uri.fsPath);
-      const launch = zeroConfigLaunch(project);
+      const launch = zeroConfigLaunch(project, config);
       if (!launch) {
         void vscode.window.showWarningMessage('Nikrun: No nik.yaml found in the workspace to debug.');
         return undefined;

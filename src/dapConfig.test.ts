@@ -35,6 +35,17 @@ describe('isZeroConfigDebugRequest & zeroConfigLaunch', () => {
       manifest: sampleProject.manifestPath
     });
   });
+
+  it('keeps what VS Code put into the empty request, such as noDebug for Run Without Debugging', () => {
+    assert.deepEqual(zeroConfigLaunch(sampleProject, { noDebug: true }), {
+      noDebug: true,
+      type: NikDebugType,
+      request: 'launch',
+      name: 'Debug Nikrun Project',
+      cwd: sampleProject.dir,
+      manifest: sampleProject.manifestPath
+    });
+  });
 });
 
 describe('normalizeNikLaunchConfig', () => {
