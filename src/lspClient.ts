@@ -16,6 +16,7 @@ import {
 } from './cli';
 import { CrashRestarts } from './crashRestarts';
 import { LspClientId } from './lspSettings';
+import { nikLspArgs } from './nikArgs';
 import { Project } from './projectRoot';
 import { Version } from './version';
 
@@ -112,19 +113,15 @@ export class NikLspManager implements vscode.Disposable {
 
     await this.stopInternal();
 
-    const profile = getActiveProfile();
-    const lspSubArgs: string[] = ['lsp', '--stdio', '--profile', profile];
     // `nik lsp` looks for nik.yaml in the root of the first workspace folder before it walks up
     // from its working directory; `--manifest` makes it use the active project in any case.
     const project = this.project();
-    if (project) {
-      lspSubArgs.push('--manifest', project.manifestPath);
-    }
-
-    const logFile = (cfg.get<string>('lsp.logFile') ?? '').trim();
-    if (logFile.length > 0) {
-      lspSubArgs.push('--log-file', logFile);
-    }
+    const lspSubArgs = nikLspArgs({
+      profile: getActiveProfile(),
+      manifest: project?.manifestPath,
+      logFile: cfg.get<string>('lsp.logFile'),
+      checkProjectOnSave: cfg.get<boolean>('lsp.checkProjectOnSave', true)
+    });
 
     const args = buildGlobalNikArgs(lspSubArgs);
     const cwd = project?.dir ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;

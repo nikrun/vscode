@@ -1,8 +1,8 @@
 import * as vscode from 'vscode';
 import {
   buildGlobalNikArgs,
-  discoverProfilesFromManifest,
   getActiveProfile,
+  queryManifest,
   resolveNikExecutable,
   runNikBuildRaw,
   verifyNikSupportsDap
@@ -16,6 +16,7 @@ import {
   NikDebugType,
   normalizeNikLaunchConfig,
   parseNikBuildOutput,
+  profileLaunchConfigs,
   zeroConfigLaunch
 } from './dapConfig';
 import type { ProjectLookup } from './taskProvider';
@@ -187,31 +188,22 @@ export class NikDebugConfigurationProvider implements vscode.DebugConfigurationP
 export class NikDynamicDebugConfigurationProvider implements vscode.DebugConfigurationProvider {
   constructor(private readonly projectFor: ProjectLookup) {}
 
-  public provideDebugConfigurations(
+  public async provideDebugConfigurations(
     folder: vscode.WorkspaceFolder | undefined
-  ): vscode.ProviderResult<vscode.DebugConfiguration[]> {
+  ): Promise<vscode.DebugConfiguration[]> {
     const project = this.projectFor(folder?.uri.fsPath);
-    const base = zeroConfigLaunch(project) as vscode.DebugConfiguration | undefined;
-    if (!base || !project) {
-      return [];
-    }
-
     const activeProfile = getActiveProfile();
-    const configs: vscode.DebugConfiguration[] = [base];
-    for (const profile of discoverProfilesFromManifest(project.manifestPath)) {
-      if (profile === activeProfile) {
-        continue;
+    const nikExe = resolveNikExecutable();
+    let profiles: string[] = [];
+    if (project && nikExe) {
+      try {
+        profiles = (await queryManifest(nikExe, project.manifestPath, activeProfile)).profiles;
+      } catch {
+        // Without `nik manifest` (an old or broken nik) only the active profile is offered.
+        profiles = [];
       }
-      configs.push({
-        type: NikDebugType,
-        request: 'launch',
-        name: `Debug Nikrun Project (${profile})`,
-        profile,
-        cwd: project.dir,
-        manifest: project.manifestPath
-      });
     }
-    return configs;
+    return profileLaunchConfigs(project, profiles, activeProfile) as vscode.DebugConfiguration[];
   }
 }
 

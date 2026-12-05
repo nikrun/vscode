@@ -1,6 +1,37 @@
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { nikCommandArgs, nikTaskArgs } from './nikArgs';
+import { nikCommandArgs, nikLspArgs, nikTaskArgs } from './nikArgs';
+
+describe('nikLspArgs', () => {
+  it('starts nik lsp over stdio with the profile and the active project', () => {
+    assert.deepEqual(nikLspArgs({ profile: 'debug', manifest: 'C:/p/nik.yaml' }), [
+      'lsp',
+      '--stdio',
+      '--profile',
+      'debug',
+      '--manifest',
+      'C:/p/nik.yaml'
+    ]);
+  });
+
+  it('passes the log file and turns the project check off only when the setting is false', () => {
+    assert.deepEqual(nikLspArgs({ profile: 'release', logFile: ' lsp.log ', checkProjectOnSave: false }), [
+      'lsp',
+      '--stdio',
+      '--profile',
+      'release',
+      '--log-file',
+      'lsp.log',
+      '--no-project-check'
+    ]);
+    // The default adds no option, so a nik without --no-project-check still starts
+    assert.deepEqual(nikLspArgs({ profile: 'debug', checkProjectOnSave: true }), ['lsp', '--stdio', '--profile', 'debug']);
+  });
+
+  it('drops a blank project and log file', () => {
+    assert.deepEqual(nikLspArgs({ profile: 'debug', manifest: ' ', logFile: '' }), ['lsp', '--stdio', '--profile', 'debug']);
+  });
+});
 
 describe('nikCommandArgs', () => {
   it('puts the options first and the test filters after an end-of-options marker', () => {

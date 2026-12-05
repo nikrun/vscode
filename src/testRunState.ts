@@ -51,11 +51,20 @@ export class TestRunTracker<T extends { readonly id: string }> {
   private buildText = '';
   private summary: SummaryEvent | undefined;
   private testsFailed = false;
+  private halted: string | undefined;
 
   constructor(
     private readonly leaves: ReadonlyMap<string, T>,
     private readonly sink: RunSink<T>
   ) {}
+
+  /**
+   * Set by `finish` when the run stopped before or between its tests (build failure, preflight
+   * error, `nik` crash): the reason, which the leaves without a result were errored with.
+   */
+  public get haltReason(): string | undefined {
+    return this.halted;
+  }
 
   public handle(ev: TestStreamEvent): void {
     switch (ev.event) {
@@ -125,6 +134,7 @@ export class TestRunTracker<T extends { readonly id: string }> {
     const summary = this.summary;
     // Without a summary there is always a stop reason, so `summary` is set wherever it is undefined.
     const reason = this.stopReason(summary, stderr, end.exitCode);
+    this.halted = reason;
     if (reason !== undefined && reason !== stderr) {
       this.sink.output(`${reason}\n`); // stderr is already in the output
     }

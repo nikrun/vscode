@@ -132,6 +132,36 @@ export function zeroConfigLaunch(
   };
 }
 
+/**
+ * The configurations of the Run and Debug view: the zero-config launch with the active profile, then
+ * one per other profile `nik manifest` lists.
+ */
+export function profileLaunchConfigs(
+  project: Project | undefined,
+  profiles: readonly string[],
+  activeProfile: string
+): Record<string, unknown>[] {
+  const base = zeroConfigLaunch(project);
+  if (!base || !project) {
+    return [];
+  }
+  const configs: Record<string, unknown>[] = [base];
+  for (const profile of profiles) {
+    if (profile === activeProfile) {
+      continue;
+    }
+    configs.push({
+      type: NikDebugType,
+      request: 'launch',
+      name: `Debug Nikrun Project (${profile})`,
+      profile,
+      cwd: project.dir,
+      manifest: project.manifestPath
+    });
+  }
+  return configs;
+}
+
 /** Why `nik dap` cannot run a configuration, or undefined when it can. */
 export function launchConfigProblem(raw: DapLaunchConfigInput): string | undefined {
   if (raw.request === undefined || raw.request === 'launch') {

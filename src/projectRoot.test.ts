@@ -12,6 +12,7 @@ import {
   projectLocation,
   projectName,
   ProjectSelection,
+  providedTaskTargets,
   selectProject,
   taskDirectory
 } from './projectRoot';
@@ -263,5 +264,29 @@ describe('project names', () => {
   it('adds the folder name in a multi-root workspace', () => {
     assert.equal(projectLocation(root, 2), 'repo');
     assert.equal(projectLocation(sub, 2), 'repo/example/hello');
+  });
+});
+
+describe('providedTaskTargets', () => {
+  it('provides one set for the workspace without a project', () => {
+    assert.deepEqual(providedTaskTargets([]), [{}]);
+  });
+
+  it('runs the only project in its folder', () => {
+    assert.deepEqual(providedTaskTargets(findProjects(posix(['/r'], ['/r/nik.yaml']))), [
+      { folder: '/r', manifest: undefined, projectName: undefined }
+    ]);
+    assert.deepEqual(providedTaskTargets(findProjects(posix(['/r'], ['/r/app/nik.yaml']))), [
+      { folder: '/r', manifest: 'app', projectName: undefined }
+    ]);
+  });
+
+  it('binds each of several projects to its directory and names it', () => {
+    const projects = findProjects(posix(['/r', '/s'], ['/r/nik.yaml', '/r/example/hello/nik.yaml', '/s/nik.yml']));
+    assert.deepEqual(providedTaskTargets(projects), [
+      { folder: '/r', manifest: '.', projectName: 'r' },
+      { folder: '/r', manifest: 'example/hello', projectName: 'example/hello' },
+      { folder: '/s', manifest: '.', projectName: 's' }
+    ]);
   });
 });

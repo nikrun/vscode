@@ -1,11 +1,12 @@
+import * as path from 'path';
 import * as vscode from 'vscode';
 import {
   buildGlobalNikArgs,
-  discoverProfilesFromManifest,
   execNikJson,
   getActiveProfile,
   invalidateNikExecutable,
   InitProjectResponse,
+  queryManifest,
   queryNikHostTarget,
   RemoteSdkListResponse,
   resolveNikExecutable,
@@ -20,10 +21,11 @@ import {
 } from './debugAdapter';
 import { NikLspManager } from './lspClient';
 import { settingsImpact } from './lspSettings';
+import { nikLacksManifestCommand, nikTooOldMessage } from './manifestInfo';
 import { errorMessage } from './nikJson';
 import { folderName, ManifestGlob, Project, projectName } from './projectRoot';
 import { ProjectTracker } from './projectTracker';
-import { hostTriplets, SdkPickItem, sdkPickItem } from './sdkSelection';
+import { hostTriplets, sdkInstallArgs, SdkPickItem, sdkPickItem } from './sdkSelection';
 import { NikStatusBar } from './statusBar';
 import { NikTaskProvider } from './taskProvider';
 import { NikTestController } from './testController';
@@ -82,10 +84,10 @@ async function executeSdkTask(nikExe: string, sdkArgs: string[], label: string):
   await vscode.tasks.executeTask(task);
 }
 
-async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string): Promise<void> {
+async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string, target?: string): Promise<void> {
   if (preselectedVersion && preselectedVersion.trim().length > 0) {
     const ver = preselectedVersion.trim();
-    await executeSdkTask(nikExe, ['install', ver], `sdk install ${ver}`);
+    await executeSdkTask(nikExe, sdkInstallArgs(ver, target), target ? `sdk install ${ver} (${target})` : `sdk install ${ver}`);
     return;
   }
 
@@ -129,13 +131,13 @@ async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string)
   }
 }
 
-async function installOrBrowseSdk(preselectedVersion?: string): Promise<void> {
+async function installOrBrowseSdk(preselectedVersion?: string, target?: string): Promise<void> {
   const nikExe = resolveNikExecutable();
   if (!nikExe) {
     await promptMissingCli();
     return;
   }
-  await promptInstallSdkFlow(nikExe, preselectedVersion);
+  await promptInstallSdkFlow(nikExe, preselectedVersion, target);
 }
 
 async function runUpdateInstalledSdks(): Promise<void> {
@@ -217,8 +219,37 @@ async function initWorkspaceProject(): Promise<void> {
   }
 }
 
+/** The profiles of the active project as `nik manifest` lists them; undefined after a reported failure. */
+async function projectProfiles(): Promise<string[] | undefined> {
+  const manifestPath = activeProject()?.manifestPath;
+  if (!manifestPath) {
+    void vscode.window.showInformationMessage('Nikrun: No nik.yaml found in the workspace.');
+    return undefined;
+  }
+  const nikExe = resolveNikExecutable();
+  if (!nikExe) {
+    await promptMissingCli();
+    return undefined;
+  }
+  try {
+    // `debug` always resolves, also when the stored profile is no longer defined in nik.yaml.
+    return (await queryManifest(nikExe, manifestPath, 'debug')).profiles;
+  } catch (err) {
+    const reason = errorMessage(err);
+    void vscode.window.showErrorMessage(
+      nikLacksManifestCommand(reason)
+        ? `Nikrun: ${nikTooOldMessage()}`
+        : `Nikrun: Could not read the profiles of nik.yaml: ${reason}`
+    );
+    return undefined;
+  }
+}
+
 async function selectActiveProfile(): Promise<void> {
-  const profiles = discoverProfilesFromManifest(activeProject()?.manifestPath);
+  const profiles = await projectProfiles();
+  if (!profiles) {
+    return;
+  }
   const current = getActiveProfile();
 
   const items: vscode.QuickPickItem[] = profiles.map((name) => ({
@@ -298,9 +329,22 @@ function configuredTaskLists(): unknown[] {
   return lists;
 }
 
+/**
+ * The path of the active file relative to its workspace folder, as VS Code matches the file
+ * pattern of a pattern default build task against it; undefined outside a workspace folder.
+ */
+function activeFileInFolder(): string | undefined {
+  const uri = vscode.window.activeTextEditor?.document.uri;
+  const folder = uri ? vscode.workspace.getWorkspaceFolder(uri) : undefined;
+  if (!uri || !folder) {
+    return undefined;
+  }
+  return path.posix.relative(folder.uri.path, uri.path);
+}
+
 /** Ctrl+Shift+B in a Nikrun project: the user's own default build task wins over `nik build`. */
 async function runBuildKey(): Promise<void> {
-  if (hasDefaultBuildTask(configuredTaskLists())) {
+  if (hasDefaultBuildTask(configuredTaskLists(), activeFileInFolder())) {
     await vscode.commands.executeCommand('workbench.action.tasks.build');
     return;
   }
@@ -340,7 +384,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   lspManager = new NikLspManager(activeProject);
   statusBar = new NikStatusBar((line) => lspManager?.log(line), activeProject);
-  taskProvider = new NikTaskProvider(projectLookup);
+  taskProvider = new NikTaskProvider(projectLookup, () => tracker.projects);
   testController = new NikTestController(activeProject);
   debugConfigProvider = new NikDebugConfigurationProvider(projectLookup, {
     log: (line) => lspManager?.log(line),
@@ -376,8 +420,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         void vscode.window.showInformationMessage('Nikrun: Language Server restarted.');
       }
     }),
-    vscode.commands.registerCommand('nikrun.installSdk', (preselectedVersion?: unknown) =>
-      installOrBrowseSdk(typeof preselectedVersion === 'string' ? preselectedVersion : undefined)
+    vscode.commands.registerCommand('nikrun.installSdk', (preselectedVersion?: unknown, target?: unknown) =>
+      installOrBrowseSdk(
+        typeof preselectedVersion === 'string' ? preselectedVersion : undefined,
+        typeof target === 'string' ? target : undefined
+      )
     ),
     vscode.commands.registerCommand('nikrun.updateSdks', runUpdateInstalledSdks),
     vscode.commands.registerCommand('nikrun.selectProfile', selectActiveProfile),

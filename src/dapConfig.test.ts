@@ -9,6 +9,7 @@ import {
   NikDebugType,
   normalizeNikLaunchConfig,
   parseNikBuildOutput,
+  profileLaunchConfigs,
   zeroConfigLaunch
 } from './dapConfig';
 import type { Project } from './projectRoot';
@@ -411,5 +412,24 @@ describe('finalNikLaunch', () => {
     assert.equal(noBuild.program, undefined, 'nik dap resolves the program from nik.yaml');
     assert.equal(noBuild.cwd, sampleProject.dir);
     assert.equal(finalNikLaunch({}, { ...normalized, cwd: undefined }, undefined).cwd, undefined);
+  });
+});
+
+describe('profileLaunchConfigs', () => {
+  it('offers the active profile first and one configuration per other profile', () => {
+    assert.deepEqual(profileLaunchConfigs(undefined, ['debug'], 'debug'), []);
+    const configs = profileLaunchConfigs(sampleProject, ['debug', 'release', 'ci'], 'debug');
+    assert.deepEqual(
+      configs.map((c) => c.name),
+      ['Debug Nikrun Project', 'Debug Nikrun Project (release)', 'Debug Nikrun Project (ci)']
+    );
+    assert.deepEqual(configs[2], {
+      type: NikDebugType,
+      request: 'launch',
+      name: 'Debug Nikrun Project (ci)',
+      profile: 'ci',
+      cwd: sampleProject.dir,
+      manifest: sampleProject.manifestPath
+    });
   });
 });

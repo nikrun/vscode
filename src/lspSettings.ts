@@ -14,7 +14,12 @@ export const BinarySettings: readonly string[] = ['nikrun.cliPath', 'nikrun.nikr
 export const ToolchainSettings: readonly string[] = [...BinarySettings, 'nikrun.profile'];
 
 /** Settings that change how the `nik lsp` process is started: a change needs a server restart. */
-export const ServerSettings: readonly string[] = [...ToolchainSettings, 'nikrun.lsp.enabled', 'nikrun.lsp.logFile'];
+export const ServerSettings: readonly string[] = [
+  ...ToolchainSettings,
+  'nikrun.lsp.enabled',
+  'nikrun.lsp.logFile',
+  'nikrun.lsp.checkProjectOnSave'
+];
 
 export interface SettingsImpact {
   /** The `nik` binary must be looked up again. */

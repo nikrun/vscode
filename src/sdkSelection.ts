@@ -47,6 +47,19 @@ export interface SdkPickItem {
   subcommand: 'install' | 'update';
 }
 
+/**
+ * Arguments of `nik sdk` that install Free Pascal `version`: the build `nik sdk install` picks for this
+ * machine, or with `target` (a triplet such as `x86_64-linux`, as `nik manifest` reports it) the build for
+ * that target.
+ */
+export function sdkInstallArgs(version: string, target?: string): string[] {
+  const dash = target ? target.indexOf('-') : -1;
+  if (!target || dash <= 0 || dash === target.length - 1) {
+    return ['install', version];
+  }
+  return ['install', version, '--os', target.slice(dash + 1), '--arch', target.slice(0, dash)];
+}
+
 export function formatShortCommit(commit?: string | null): string {
   const trimmed = (commit ?? '').trim().toLowerCase();
   return trimmed.length > 0 ? trimmed.slice(0, 8) : 'unknown';

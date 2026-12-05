@@ -212,6 +212,9 @@ assert.deepStrictEqual(
 for (const key of lspSettings.ServerSettings) {
   assert.ok(key in contributedSettings, `Server restart setting '${key}' is not contributed`);
 }
+// `nik lsp` checks the project on save unless started with --no-project-check
+assert.strictEqual(contributedSettings['nikrun.lsp.checkProjectOnSave']?.type, 'boolean', 'nikrun.lsp.checkProjectOnSave must be a boolean');
+assert.strictEqual(contributedSettings['nikrun.lsp.checkProjectOnSave']?.default, true, 'nikrun.lsp.checkProjectOnSave must default to true');
 console.log('[PASS] Verified language server settings');
 
 // `nik lsp` is the only source of nik.yaml diagnostics, hover and completion; a bundled JSON
@@ -219,6 +222,15 @@ console.log('[PASS] Verified language server settings');
 assert.ok(!('yamlValidation' in (pkg.contributes ?? {})), 'package.json must not contribute yamlValidation for nik.yaml');
 assert.ok(!fs.existsSync(path.join(rootDir, 'schemas')), 'schemas/ must not exist: nik lsp validates nik.yaml');
 console.log('[PASS] Verified nik.yaml is left to nik lsp (no bundled JSON schema)');
+
+// Profiles, Free Pascal version, target and SDK come from `nik manifest --json`, which resolves
+// nik.yaml like `nik build`; the extension reads no file contents itself (heuristics went wrong).
+const srcDir = path.join(rootDir, 'src');
+for (const name of fs.readdirSync(srcDir).filter((n) => n.endsWith('.ts') && !n.endsWith('.test.ts'))) {
+  const source = fs.readFileSync(path.join(srcDir, name), 'utf8');
+  assert.ok(!/\breadFile(Sync)?\s*\(/.test(source), `src/${name} must not read files itself (ask nik manifest --json)`);
+}
+console.log('[PASS] Verified nik.yaml facts come from nik manifest (no file reading in src/)');
 
 const brandAssets = [
   'images/icon.png',
