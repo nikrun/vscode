@@ -61,6 +61,58 @@ async function open(relative: string): Promise<vscode.TextEditor> {
   return vscode.window.showTextDocument(document);
 }
 
+interface DapMessage {
+  readonly type: string;
+  readonly event?: string;
+  readonly body?: { readonly threadId?: number; readonly exitCode?: number; readonly output?: string };
+}
+
+/** Records what `nik dap` sends during the next debug session. */
+function watchNikSession(): {
+  event: (name: string) => Promise<DapMessage>;
+  count: (name: string) => number;
+  output: () => string;
+  terminated: Promise<void>;
+  dispose: () => void;
+} {
+  const messages: DapMessage[] = [];
+  const waiters: { name: string; resolve: (message: DapMessage) => void }[] = [];
+  let onTerminated: () => void = () => undefined;
+  const terminated = new Promise<void>((resolve) => (onTerminated = resolve));
+  const tracker = vscode.debug.registerDebugAdapterTrackerFactory('nik', {
+    createDebugAdapterTracker: () => ({
+      onDidSendMessage: (message: DapMessage) => {
+        messages.push(message);
+        for (const waiter of waiters.filter((w) => message.type === 'event' && message.event === w.name)) {
+          waiters.splice(waiters.indexOf(waiter), 1);
+          waiter.resolve(message);
+        }
+      }
+    })
+  });
+  const end = vscode.debug.onDidTerminateDebugSession(() => onTerminated());
+  const events = (name: string): DapMessage[] => messages.filter((m) => m.type === 'event' && m.event === name);
+  return {
+    event: (name) => {
+      const found = events(name)[0];
+      return found ? Promise.resolve(found) : new Promise((resolve) => waiters.push({ name, resolve }));
+    },
+    count: (name) => events(name).length,
+    output: () => events('output').map((m) => m.body?.output ?? '').join(''),
+    terminated,
+    dispose: () => {
+      tracker.dispose();
+      end.dispose();
+    }
+  };
+}
+
+/** A breakpoint on the WriteLn line of the generated program in the folder root. */
+function appBreakpoint(): vscode.SourceBreakpoint {
+  const source = vscode.Uri.file(path.join(workspace, 'src', 'app.pas'));
+  return new vscode.SourceBreakpoint(new vscode.Location(source, new vscode.Position(3, 0)));
+}
+
 function nikTasks(): Thenable<vscode.Task[]> {
   return vscode.tasks.fetchTasks({ type: 'nik' });
 }
@@ -134,6 +186,54 @@ const checks: [string, () => Promise<void>][] = [
       await vscode.commands.executeCommand('nikrun.runBuildTask');
       await within('the user task', run.started);
       assert.equal(await within('the end of the user task', run.exitCode), 0);
+    }
+  ],
+  [
+    'debugs the project with nik dap: builds, stops at a breakpoint and runs to the end',
+    async () => {
+      const folder = vscode.workspace.workspaceFolders?.[0];
+      assert.ok(folder, 'the workspace folder');
+      const breakpoint = appBreakpoint();
+      vscode.debug.addBreakpoints([breakpoint]);
+      const seen = watchNikSession();
+      try {
+        assert.ok(await vscode.debug.startDebugging(folder, { type: 'nik', request: 'launch', name: 'it debug' }));
+        const stopped = await within('the stop at the breakpoint', seen.event('stopped'));
+        const session = await waitFor('the debug session', () => vscode.debug.activeDebugSession);
+        const stack = await session.customRequest('stackTrace', { threadId: stopped.body?.threadId });
+        assert.equal(stack.stackFrames[0].line, 4);
+        await session.customRequest('continue', { threadId: stopped.body?.threadId });
+        const exited = await within('the end of the program', seen.event('exited'));
+        assert.equal(exited.body?.exitCode, 0);
+        await within('the end of the session', seen.terminated);
+        assert.match(seen.output(), /app/);
+      } finally {
+        vscode.debug.removeBreakpoints([breakpoint]);
+        seen.dispose();
+      }
+    }
+  ],
+  [
+    'runs the project without debugging through nik dap (noDebug ignores breakpoints)',
+    async () => {
+      const folder = vscode.workspace.workspaceFolders?.[0];
+      assert.ok(folder, 'the workspace folder');
+      const breakpoint = appBreakpoint();
+      vscode.debug.addBreakpoints([breakpoint]);
+      const seen = watchNikSession();
+      try {
+        assert.ok(
+          await vscode.debug.startDebugging(folder, { type: 'nik', request: 'launch', name: 'it run' }, { noDebug: true })
+        );
+        const exited = await within('the end of the program', seen.event('exited'));
+        assert.equal(exited.body?.exitCode, 0);
+        await within('the end of the session', seen.terminated);
+        assert.equal(seen.count('stopped'), 0);
+        assert.match(seen.output(), /app/);
+      } finally {
+        vscode.debug.removeBreakpoints([breakpoint]);
+        seen.dispose();
+      }
     }
   ],
   [
