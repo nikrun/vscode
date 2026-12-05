@@ -145,15 +145,34 @@ export function runNikBuildRaw(
   options: { readonly profile: string; readonly manifest?: string; readonly cwd?: string },
   token?: vscode.CancellationToken
 ): Promise<RawNikCommandResult> {
-  const args = buildGlobalNikArgs(
-    nikCommandArgs('build', {
-      profile: options.profile,
-      manifest: options.manifest,
-      flags: ['--json']
-    })
-  );
+  const subArgs = nikCommandArgs('build', {
+    profile: options.profile,
+    manifest: options.manifest,
+    flags: ['--json']
+  });
+  return runNikRaw(nikExe, subArgs, options.cwd, token);
+}
+
+/** Spawns `nik test --no-run --json` (builds the test runner) and returns its raw output. */
+export function runNikTestBuildRaw(
+  nikExe: string,
+  options: { readonly profile: string; readonly cwd?: string },
+  token?: vscode.CancellationToken
+): Promise<RawNikCommandResult> {
+  const subArgs = nikCommandArgs('test', { profile: options.profile, flags: ['--no-run', '--json'] });
+  return runNikRaw(nikExe, subArgs, options.cwd, token);
+}
+
+/** Spawns `nik <subArgs>` and collects its output; cancelling the token kills it. */
+function runNikRaw(
+  nikExe: string,
+  subArgs: string[],
+  cwd: string | undefined,
+  token?: vscode.CancellationToken
+): Promise<RawNikCommandResult> {
+  const args = buildGlobalNikArgs(subArgs);
   return new Promise<RawNikCommandResult>((resolve) => {
-    const child = cp.spawn(nikExe, args, { cwd: options.cwd, windowsHide: true });
+    const child = cp.spawn(nikExe, args, { cwd, windowsHide: true });
     let stdout = '';
     let stderr = '';
     let runError: Error | null = null;
@@ -189,7 +208,7 @@ export function runNikBuildRaw(
     });
     child.on('close', (code) => {
       if (code !== 0 && !runError) {
-        runError = new Error(`nik build exited with code ${code ?? 'null'}.`);
+        runError = new Error(`nik ${subArgs[0]} exited with code ${code ?? 'null'}.`);
       }
       finish();
     });

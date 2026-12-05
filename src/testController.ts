@@ -1,25 +1,45 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import {
   execNikJson,
   getActiveProfile,
   nikTestStreamArgs,
   resolveNikExecutable,
+  runNikTestBuildRaw,
   spawnNikTestStream,
   TestListItem,
   TestListResponse
 } from './cli';
+import { NikDebugType } from './dapConfig';
 import { errorMessage } from './nikJson';
 import { ManifestGlob, Project } from './projectRoot';
 import { RefreshQueue } from './refreshQueue';
 import { chunkTestRun, runTestChunks } from './testChunks';
+import {
+  parseRunnerBuild,
+  RunnerOutputParser,
+  runnerIdsFileContent,
+  runnerSummary,
+  testDebugConfiguration,
+  TestRunKey
+} from './testDebug';
 import { affectsTestList } from './testFiles';
 import { planTestRun } from './testPlan';
-import { RunSink, TestMessageData } from './testRunState';
+import { RunSink, TestMessageData, TestRunTracker } from './testRunState';
 
 const REFRESH_THROTTLE_MS = 300;
 
 function toCrLf(text: string): string {
   return text.replace(/\r?\n/g, '\r\n');
+}
+
+/** The parts of a DAP message from `nik dap` a test debug run reads. */
+interface DapMessage {
+  readonly type?: string;
+  readonly event?: string;
+  readonly body?: { readonly category?: string; readonly output?: string; readonly exitCode?: number };
 }
 
 function lineToPosition(line: number | undefined): vscode.Position {
@@ -51,6 +71,9 @@ export class NikTestController implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
   private readonly refreshQueue = new RefreshQueue((manual) => this.doRefresh(manual));
   private refreshTimer: NodeJS.Timeout | undefined;
+  /** The DAP message handlers of the running test debug sessions, by run id. */
+  private readonly debugRuns = new Map<string, (message: DapMessage) => void>();
+  private nextDebugRun = 0;
 
   /** `project` returns the active Nikrun project; its directory is where `nik test` runs. */
   constructor(private readonly project: () => Project | undefined) {
@@ -70,7 +93,20 @@ export class NikTestController implements vscode.Disposable {
         vscode.TestRunProfileKind.Run,
         (request, token) => this.runHandler(request, token, true),
         false
-      )
+      ),
+      this.controller.createRunProfile(
+        'Debug Tests',
+        vscode.TestRunProfileKind.Debug,
+        (request, token) => this.debugHandler(request, token),
+        true
+      ),
+      // The test runner reports its tests in the debug output; the run of the session reads them.
+      vscode.debug.registerDebugAdapterTrackerFactory(NikDebugType, {
+        createDebugAdapterTracker: (session) => {
+          const handler = this.debugRuns.get(String(session.configuration[TestRunKey] ?? ''));
+          return handler ? { onDidSendMessage: (message: DapMessage) => handler(message) } : undefined;
+        }
+      })
     );
 
     // Test units and the support units they build on (`*.TestKit.pas`): any Pascal source of the project.
@@ -269,5 +305,178 @@ export class NikTestController implements vscode.Disposable {
       }
       return { exitCode, stderr, cancelled: token.isCancellationRequested };
     });
+  }
+
+  private async debugHandler(request: vscode.TestRunRequest, token: vscode.CancellationToken): Promise<void> {
+    const run = this.controller.createTestRun(request);
+    let runFailure: string | undefined;
+    try {
+      runFailure = await this.debug(run, request, token);
+    } finally {
+      run.end();
+    }
+    if (runFailure) {
+      const choice = await vscode.window.showErrorMessage(`Nikrun: ${runFailure}`, 'Show Output');
+      if (choice === 'Show Output') {
+        await vscode.commands.executeCommand('testing.showMostRecentOutput');
+      }
+    }
+  }
+
+  /**
+   * Debugs the request: builds the test runner (`nik test --no-run`), starts it under `nik dap` with
+   * the selected tests, and settles them from the runner's report in the debug output. Returns a
+   * message when the run failed without a failing test.
+   */
+  private async debug(
+    run: vscode.TestRun,
+    request: vscode.TestRunRequest,
+    token: vscode.CancellationToken
+  ): Promise<string | undefined> {
+    const roots: vscode.TestItem[] = [];
+    this.controller.items.forEach((item) => roots.push(item));
+    const plan = planTestRun(roots, request.include, request.exclude);
+    if (!plan.runsEverything && plan.filters.length === 0) {
+      return undefined; // everything requested is excluded
+    }
+    const leaves = Array.from(plan.leaves.values());
+    const failAll = (text: string): string => {
+      run.appendOutput(`${toCrLf(text)}\r\n`);
+      for (const leaf of leaves) {
+        run.errored(leaf, new vscode.TestMessage(text));
+      }
+      return text;
+    };
+
+    const nikExe = resolveNikExecutable();
+    if (!nikExe) {
+      return failAll('`nik` executable was not found. Configure `nikrun.cliPath`.');
+    }
+    const project = this.project();
+    if (!project) {
+      return 'No nik.yaml found in the workspace.';
+    }
+    for (const leaf of leaves) {
+      run.enqueued(leaf);
+    }
+
+    const profile = getActiveProfile();
+    run.appendOutput(`Building the test runner (nik test --no-run --profile ${profile})...\r\n`);
+    const raw = await runNikTestBuildRaw(nikExe, { profile, cwd: project.dir }, token);
+    if (raw.cancelled || token.isCancellationRequested) {
+      return undefined;
+    }
+    const build = parseRunnerBuild(raw.stdout, raw.stderr, raw.runError, 'nik test --no-run');
+    if (!build.ok) {
+      return failAll(build.message);
+    }
+
+    const runId = `nik-test-debug-${process.pid}-${++this.nextDebugRun}`;
+    let idsFile: string | undefined;
+    if (!plan.runsEverything) {
+      idsFile = path.join(os.tmpdir(), `${runId}.txt`);
+      fs.writeFileSync(idsFile, runnerIdsFileContent(leaves.map((leaf) => leaf.id)));
+    }
+
+    const tracker = new TestRunTracker(plan.leaves, runSink(run));
+    const parser = new RunnerOutputParser(
+      (event) => tracker.handle(event),
+      (sourceFile, id) => this.testSourceFile(sourceFile, id, project.dir)
+    );
+    let exitCode: number | undefined;
+    this.debugRuns.set(runId, (message) => {
+      if (message.type !== 'event') {
+        return;
+      }
+      if (message.event === 'output' && message.body?.category !== 'telemetry') {
+        parser.push(message.body?.output ?? '');
+      } else if (message.event === 'exited' && typeof message.body?.exitCode === 'number') {
+        exitCode = message.body.exitCode;
+      }
+    });
+
+    const label = leaves.length === 1 ? leaves[0].label : 'Tests';
+    const config = testDebugConfiguration({
+      runner: build.binaryPath,
+      projectDir: build.projectDir ?? project.dir,
+      manifest: project.manifestPath,
+      profile,
+      idsFile,
+      runId,
+      label
+    }) as vscode.DebugConfiguration;
+    const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(project.dir));
+
+    let session: vscode.DebugSession | undefined;
+    let onEnd: () => void = () => undefined;
+    const ended = new Promise<void>((resolve) => (onEnd = resolve));
+    const subscriptions = [
+      vscode.debug.onDidStartDebugSession((started) => {
+        if (started.configuration[TestRunKey] === runId) {
+          session = started;
+        }
+      }),
+      vscode.debug.onDidTerminateDebugSession((terminated) => {
+        if (terminated.configuration[TestRunKey] === runId) {
+          onEnd();
+        }
+      }),
+      token.onCancellationRequested(() => {
+        if (session) {
+          void vscode.debug.stopDebugging(session);
+        }
+      })
+    ];
+    try {
+      const started = await vscode.debug.startDebugging(folder, config, { testRun: run });
+      if (!started) {
+        return failAll('The debug session for the tests did not start (see the Nikrun output).');
+      }
+      await ended;
+      parser.end();
+      if (exitCode !== undefined) {
+        tracker.handle(runnerSummary(exitCode));
+      }
+      return tracker.finish({
+        exitCode: exitCode ?? null,
+        stderr: '',
+        cancelled: token.isCancellationRequested || exitCode === undefined
+      });
+    } finally {
+      for (const subscription of subscriptions) {
+        subscription.dispose();
+      }
+      this.debugRuns.delete(runId);
+      if (idsFile) {
+        fs.rmSync(idsFile, { force: true });
+      }
+    }
+  }
+
+  /**
+   * The file a failure of test `id` points at: the runner names it as the line info has it (often
+   * only the file name). An existing absolute path is taken as is, else a test unit of that name,
+   * else the unit of the test itself.
+   */
+  private testSourceFile(sourceFile: string, id: string, projectDir: string): string | undefined {
+    const absolute = path.isAbsolute(sourceFile) ? sourceFile : path.join(projectDir, sourceFile);
+    if (fs.existsSync(absolute)) {
+      return absolute;
+    }
+    const name = path.basename(sourceFile).toLowerCase();
+    let byName: string | undefined;
+    let ofTest: string | undefined;
+    const visit = (item: vscode.TestItem): void => {
+      const file = item.uri?.fsPath;
+      if (file && !byName && path.basename(file).toLowerCase() === name) {
+        byName = file;
+      }
+      if (file && item.id.toLowerCase() === id.toLowerCase()) {
+        ofTest = file;
+      }
+      item.children.forEach(visit);
+    };
+    this.controller.items.forEach(visit);
+    return byName ?? ofTest;
   }
 }

@@ -36,10 +36,11 @@
   - Pressing `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS) compiles immediately with the active profile (`nik build --profile <activeProfile>`) with zero extra task-picker dialogs, while delegating *Problems*-panel diagnostics cleanly to `nik lsp` so stale or duplicate markers never accumulate. A default build task of your own (`tasks.json` with `"group": { "kind": "build", "isDefault": true }`) always wins: `Ctrl+Shift+B` then runs it as usual.
 - **Zero-Config Debugging (`nik dap`):**
   - Press **`F5`** in any Free Pascal & Object Pascal project — even without a `launch.json` file — to automatically compile the active `nik.yaml` profile (`nik build`) and launch it under the built-in Debug Adapter (`nik dap --stdio`).
-  - Supports source breakpoints, call stacks, locals & variable expansion, watch expressions, stepping, and debuggee console output across Windows, Linux, and macOS.
+  - Supports source breakpoints (with conditions and hit counts), call stacks, locals & variable expansion (records, classes, static and dynamic arrays, sets, pointers), watch expressions, stepping, breaking on raised Pascal exceptions (with the exception class and message), and debuggee console output across Windows, Linux, and macOS.
 - **Tests (`nik test`):**
   - Test Explorer integration for Free Pascal & Object Pascal unit tests: Nikrun discovers `*_test.pas` / `*.test.pas` units via `nik test --list --json` (Unit → Class → Method, with source locations) and runs them with `nik test --json-stream` using the active profile — including live results, failure locations, captured output, build errors, and `heaptrc` leak reports.
   - Commands `Nikrun: Run Tests (nik test)`, `Nikrun: Clean & Run Tests (nik test --clean)`, and `Nikrun: Refresh Tests`, plus a `nik` task (`"command": "test"`, optional `filter`) in the `Test` task group. The tree refreshes automatically when Pascal sources of the project (test units and support units such as `*.TestKit.pas`) or `nik.yaml` change (`nikrun.test.autoRefresh`).
+  - **Debug Tests** from the Test Explorer: the test runner is built with `nik test --no-run` and started under `nik dap` with only the selected tests, so breakpoints in tests and in the code they test stop the run; the results of the debugged tests appear in the Test Explorer.
 - **Projects in Subfolders & Multi-Root Workspaces:**
   - Nikrun finds every `nik.yaml` (or `nik.yml`) in the workspace, also in subfolders (`example/hello/nik.yaml`) and in any folder of a multi-root workspace; manifests below `.nik`, `node_modules` and `.git` are skipped. One of them is the active project: the one nearest above the file in the active editor, else the last active one, else the shallowest (a folder root, the first folder first).
   - `nik lsp`, `Ctrl+Shift+B`, the `nik` tasks, the Test Explorer and the Language Status all work on the active project and run `nik` in its directory. Switching to a file of another project switches the project and restarts `nik lsp`; switching between files of the same project does not. With several projects, **`Nikrun: Select Project`** (also in the Language Status) picks one; a `nik` task with its own `manifest` keeps running in its workspace folder.
@@ -90,7 +91,8 @@ vscode/
 │   ├── sdkSelection.ts                # SDK picker: the build `nik sdk install` picks for this machine
 │   ├── statusBar.ts                   # Native VS Code Language Status integration (`nik.yaml` FPC & active profile)
 │   ├── taskProvider.ts                # `nik build` / `nik test` task provider
-│   ├── testController.ts              # Test Explorer over `nik test --list --json` / `--json-stream`
+│   ├── testController.ts              # Test Explorer over `nik test --list --json` / `--json-stream`, Debug Tests via `nik dap`
+│   ├── testDebug.ts                   # Debug Tests: test runner build, selection file & `@@nik-test` runner lines → test results
 │   ├── testFiles.ts                   # Which file changes refresh the Test Explorer
 │   ├── testPlan.ts                    # Test Explorer run request → `nik test` filters
 │   ├── testChunks.ts                  # Too many filters for one command line → several `nik test` runs
