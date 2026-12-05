@@ -3,7 +3,9 @@ import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import {
   buildDapAdapterArgs,
+  finalNikLaunch,
   isZeroConfigDebugRequest,
+  launchConfigProblem,
   NikDebugType,
   normalizeNikLaunchConfig,
   parseNikBuildOutput,
@@ -312,5 +314,102 @@ describe('parseNikBuildOutput', () => {
         formattedDiagnostics: ''
       });
     }
+  });
+});
+
+describe('launchConfigProblem', () => {
+  it('accepts launch requests and rejects attach instead of launching the program', () => {
+    assert.equal(launchConfigProblem({}), undefined);
+    assert.equal(launchConfigProblem({ request: 'launch' }), undefined);
+    assert.equal(
+      launchConfigProblem({ request: 'attach' }),
+      "nik dap starts programs (\"request\": \"launch\"); \"attach\" is not supported."
+    );
+  });
+});
+
+describe('normalizeNikLaunchConfig paths and pre-launch tasks', () => {
+  it('resolves a relative cwd against the workspace folder', () => {
+    const workspaceDir = path.resolve('workspace');
+    assert.equal(
+      normalizeNikLaunchConfig({ cwd: 'app/run' }, { workspaceDir, activeProfile: 'debug' }).cwd,
+      path.resolve(workspaceDir, 'app/run')
+    );
+    assert.equal(normalizeNikLaunchConfig({ cwd: 'app/run' }, { activeProfile: 'debug' }).cwd, 'app/run');
+  });
+
+  it('leaves building to a preLaunchTask unless buildBeforeLaunch asks for it', () => {
+    assert.equal(
+      normalizeNikLaunchConfig({ preLaunchTask: 'nik: build' }, { activeProfile: 'debug' }).buildBeforeLaunch,
+      false
+    );
+    assert.equal(
+      normalizeNikLaunchConfig({ preLaunchTask: '  ' }, { activeProfile: 'debug' }).buildBeforeLaunch,
+      true
+    );
+    assert.equal(
+      normalizeNikLaunchConfig({ preLaunchTask: 'nik: build', buildBeforeLaunch: true }, { activeProfile: 'debug' })
+        .buildBeforeLaunch,
+      true
+    );
+  });
+});
+
+describe('parseNikBuildOutput with an explicit program', () => {
+  it('accepts the build of a library when the configuration names the program that loads it', () => {
+    const json = JSON.stringify({
+      success: true,
+      project: { kind: 'library', name: 'shapes', projectDir: '/proj' },
+      toolchain: { sdkInstalled: true }
+    });
+    assert.deepEqual(parseNikBuildOutput(json, '', null, 'nik build', true), {
+      ok: true,
+      binaryPath: '',
+      projectDir: '/proj',
+      sdkInstalled: true,
+      warnings: []
+    });
+    const noDir = JSON.stringify({ success: true, project: { kind: 'library' } });
+    assert.equal((parseNikBuildOutput(noDir, '', null, 'nik build', true) as { projectDir: string }).projectDir, '');
+  });
+});
+
+describe('finalNikLaunch', () => {
+  const normalized = normalizeNikLaunchConfig(
+    { name: 'Run', args: ['a b'], env: { K: 'v' }, stopOnEntry: true },
+    { project: sampleProject, activeProfile: 'debug' }
+  );
+
+  it('takes program and cwd from the build when the configuration names none', () => {
+    const noCwd = { ...normalized, cwd: undefined };
+    assert.deepEqual(
+      finalNikLaunch({ type: 'nik', preLaunchTask: 'x' }, noCwd, { binaryPath: '/b/app', projectDir: '/b' }),
+      {
+        type: NikDebugType,
+        preLaunchTask: 'x',
+        request: 'launch',
+        name: 'Run',
+        program: '/b/app',
+        profile: 'debug',
+        manifest: sampleProject.manifestPath,
+        cwd: '/b',
+        args: ['a b'],
+        env: { K: 'v' },
+        stopOnEntry: true,
+        noDebug: false
+      }
+    );
+  });
+
+  it('keeps an explicit program and cwd, and leaves the program to nik dap without a build', () => {
+    const explicit = { ...normalized, program: '/x/host' };
+    const withBuild = finalNikLaunch({}, explicit, { binaryPath: '', projectDir: '/b' });
+    assert.equal(withBuild.program, '/x/host');
+    assert.equal(withBuild.cwd, sampleProject.dir);
+
+    const noBuild = finalNikLaunch({ program: 'stale' }, normalized, undefined);
+    assert.equal(noBuild.program, undefined, 'nik dap resolves the program from nik.yaml');
+    assert.equal(noBuild.cwd, sampleProject.dir);
+    assert.equal(finalNikLaunch({}, { ...normalized, cwd: undefined }, undefined).cwd, undefined);
   });
 });

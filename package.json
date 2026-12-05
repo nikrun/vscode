@@ -268,7 +268,7 @@
               "buildBeforeLaunch": {
                 "type": "boolean",
                 "default": true,
-                "description": "Run `nik build` automatically before starting the debug session (defaults to `true` unless `program` is explicitly set without `buildBeforeLaunch`)."
+                "description": "Run `nik build` automatically before starting the debug session. Defaults to `true` unless `program` or a `preLaunchTask` is set; without a build, `nik dap` takes the program from `nik.yaml`."
               }
             }
           }

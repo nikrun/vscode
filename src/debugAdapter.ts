@@ -9,7 +9,10 @@ import {
 } from './cli';
 import {
   buildDapAdapterArgs,
+  finalNikLaunch,
   isZeroConfigDebugRequest,
+  launchConfigProblem,
+  NikBuildResult,
   NikDebugType,
   normalizeNikLaunchConfig,
   parseNikBuildOutput,
@@ -62,6 +65,12 @@ export class NikDebugConfigurationProvider implements vscode.DebugConfigurationP
     config: vscode.DebugConfiguration,
     token?: vscode.CancellationToken
   ): Promise<vscode.DebugConfiguration | undefined> {
+    const problem = launchConfigProblem(config);
+    if (problem) {
+      void vscode.window.showErrorMessage(`Nikrun: ${problem}`);
+      return undefined;
+    }
+
     const nikExe = resolveNikExecutable();
     if (!nikExe) {
       await this.callbacks.onMissingCli();
@@ -98,11 +107,9 @@ export class NikDebugConfigurationProvider implements vscode.DebugConfigurationP
       activeProfile: getActiveProfile()
     });
 
-    let program = normalized.program;
-    let cwd = normalized.cwd;
-
+    let build: NikBuildResult | undefined;
     if (normalized.buildBeforeLaunch) {
-      const buildCwd = cwd ?? project?.dir ?? workspaceDir;
+      const buildCwd = normalized.cwd ?? project?.dir ?? workspaceDir;
       const raw = await vscode.window.withProgress(
         {
           location: vscode.ProgressLocation.Notification,
@@ -137,7 +144,8 @@ export class NikDebugConfigurationProvider implements vscode.DebugConfigurationP
         raw.stdout,
         raw.stderr,
         raw.runError,
-        `nik build --profile ${normalized.profile}`
+        `nik build --profile ${normalized.profile}`,
+        normalized.program !== undefined
       );
       if (!outcome.ok) {
         this.callbacks.log(`[Nikrun] Pre-launch build failed: ${outcome.message}`);
@@ -163,35 +171,10 @@ export class NikDebugConfigurationProvider implements vscode.DebugConfigurationP
       if (outcome.sdkInstalled) {
         void this.callbacks.onSdkAutoInstalled();
       }
-      if (!program) {
-        program = outcome.binaryPath;
-      }
-      if (!cwd) {
-        cwd = outcome.projectDir;
-      }
+      build = outcome;
     }
 
-    if (!program) {
-      void vscode.window.showErrorMessage(
-        'Nikrun: No executable program configured for debugging. Set "program" or enable "buildBeforeLaunch".'
-      );
-      return undefined;
-    }
-
-    return {
-      ...config,
-      type: NikDebugType,
-      request: 'launch',
-      name: normalized.name,
-      program,
-      profile: normalized.profile,
-      manifest: normalized.manifest,
-      cwd,
-      args: normalized.args,
-      env: normalized.env,
-      stopOnEntry: normalized.stopOnEntry,
-      noDebug: normalized.noDebug
-    };
+    return finalNikLaunch(config, normalized, build) as vscode.DebugConfiguration;
   }
 }
 

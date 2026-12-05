@@ -24,6 +24,7 @@ export interface DapLaunchConfigInput {
   readonly noDebug?: unknown;
   readonly stopOnEntry?: unknown;
   readonly buildBeforeLaunch?: unknown;
+  readonly preLaunchTask?: unknown;
 }
 
 export interface NormalizedNikLaunch {
@@ -131,6 +132,14 @@ export function zeroConfigLaunch(
   };
 }
 
+/** Why `nik dap` cannot run a configuration, or undefined when it can. */
+export function launchConfigProblem(raw: DapLaunchConfigInput): string | undefined {
+  if (raw.request === undefined || raw.request === 'launch') {
+    return undefined;
+  }
+  return `nik dap starts programs ("request": "launch"); "${String(raw.request)}" is not supported.`;
+}
+
 /** Resolves defaults, relative paths, and pre-launch build policy for a `nik` launch configuration. */
 export function normalizeNikLaunchConfig(
   raw: DapLaunchConfigInput,
@@ -151,15 +160,23 @@ export function normalizeNikLaunchConfig(
   }
 
   const program = trimmedString(raw.program);
-  const cwd =
-    trimmedString(raw.cwd) ??
-    (explicitManifest ? context.workspaceDir : context.project?.dir ?? context.workspaceDir);
+  const explicitCwd = trimmedString(raw.cwd);
+  let cwd: string | undefined;
+  if (explicitCwd) {
+    cwd =
+      context.workspaceDir && !isAbsolute(explicitCwd) ? resolve(context.workspaceDir, explicitCwd) : explicitCwd;
+  } else {
+    cwd = explicitManifest ? context.workspaceDir : context.project?.dir ?? context.workspaceDir;
+  }
   const args = Array.isArray(raw.args) ? raw.args.map((item) => String(item)) : [];
   const env = normalizeEnv(raw.env);
   const noDebug = Boolean(raw.noDebug);
   const stopOnEntry = noDebug ? false : Boolean(raw.stopOnEntry);
+  // A preLaunchTask builds already; nik dap then finds the program from nik.yaml.
   const buildBeforeLaunch =
-    typeof raw.buildBeforeLaunch === 'boolean' ? raw.buildBeforeLaunch : program === undefined;
+    typeof raw.buildBeforeLaunch === 'boolean'
+      ? raw.buildBeforeLaunch
+      : program === undefined && trimmedString(raw.preLaunchTask) === undefined;
 
   return {
     name,
@@ -172,6 +189,38 @@ export function normalizeNikLaunchConfig(
     noDebug,
     stopOnEntry,
     buildBeforeLaunch
+  };
+}
+
+/** What a pre-launch build contributes to the launch configuration. */
+export interface NikBuildResult {
+  readonly binaryPath: string;
+  readonly projectDir: string;
+}
+
+/**
+ * The configuration handed to `nik dap`: the normalized settings, with program and cwd from the build
+ * when the configuration names none. Without a build and without a program, `nik dap` resolves the
+ * program from nik.yaml itself.
+ */
+export function finalNikLaunch(
+  config: Record<string, unknown>,
+  normalized: NormalizedNikLaunch,
+  build: NikBuildResult | undefined
+): Record<string, unknown> {
+  return {
+    ...config,
+    type: NikDebugType,
+    request: 'launch',
+    name: normalized.name,
+    program: normalized.program ?? (build?.binaryPath || undefined),
+    profile: normalized.profile,
+    manifest: normalized.manifest,
+    cwd: normalized.cwd ?? build?.projectDir,
+    args: normalized.args,
+    env: normalized.env,
+    stopOnEntry: normalized.stopOnEntry,
+    noDebug: normalized.noDebug
   };
 }
 
@@ -190,12 +239,16 @@ export function buildDapAdapterArgs(options: DapAdapterArgsOptions): string[] {
   return args;
 }
 
-/** Interprets stdout/stderr from `nik build --json` for pre-launch debugging. */
+/**
+ * Interprets stdout/stderr from `nik build --json` for pre-launch debugging. With `programGiven` the
+ * configuration names the program, so the build may be a library that program loads.
+ */
 export function parseNikBuildOutput(
   stdout: string,
   stderr: string,
   runError: Error | null,
-  command: string
+  command: string,
+  programGiven = false
 ): NikBuildOutcome {
   const out = stdout.trim();
   const err = stderr.trim();
@@ -241,6 +294,15 @@ export function parseNikBuildOutput(
   }
 
   const kind = trimmedString(payload.project?.kind);
+  if (programGiven) {
+    return {
+      ok: true,
+      binaryPath: '',
+      projectDir: trimmedString(payload.project?.projectDir) ?? '',
+      sdkInstalled: Boolean(payload.toolchain?.sdkInstalled),
+      warnings: buildWarnings(payload.warnings)
+    };
+  }
   if (kind !== 'program') {
     const projectName = trimmedString(payload.project?.name) ?? 'project';
     const suffix = kind ? `declares a ${kind}` : 'is not a program';
@@ -262,11 +324,13 @@ export function parseNikBuildOutput(
 
   const projectDir = trimmedString(payload.project?.projectDir) ?? dirname(binaryPath);
   const sdkInstalled = Boolean(payload.toolchain?.sdkInstalled);
-  const warnings = Array.isArray(payload.warnings)
-    ? payload.warnings
+  return { ok: true, binaryPath, projectDir, sdkInstalled, warnings: buildWarnings(payload.warnings) };
+}
+
+function buildWarnings(raw: unknown): string[] {
+  return Array.isArray(raw)
+    ? raw
         .map((w) => (typeof w === 'object' && w !== null ? trimmedString((w as { message?: unknown }).message) : undefined))
         .filter((msg): msg is string => msg !== undefined)
     : [];
-
-  return { ok: true, binaryPath, projectDir, sdkInstalled, warnings };
 }
