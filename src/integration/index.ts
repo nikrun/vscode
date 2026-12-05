@@ -237,6 +237,35 @@ const checks: [string, () => Promise<void>][] = [
     }
   ],
   [
+    'debugs a test from the Test Explorer: builds the runner, stops in the test and runs it to the end',
+    async () => {
+      await open('src/app.pas');
+      await vscode.commands.executeCommand('nikrun.refreshTests');
+      const source = vscode.Uri.file(path.join(workspace, 'src', 'Calc.Test.pas'));
+      const breakpoint = new vscode.SourceBreakpoint(new vscode.Location(source, new vscode.Position(12, 0)));
+      vscode.debug.addBreakpoints([breakpoint]);
+      const seen = watchNikSession();
+      try {
+        // The command ends with the test run, which waits at the breakpoint: do not wait for it first
+        const debugging = vscode.commands.executeCommand('testing.debugAll');
+        const stopped = await within('the stop in the test', seen.event('stopped'));
+        const session = await waitFor('the debug session', () => vscode.debug.activeDebugSession);
+        const stack = await session.customRequest('stackTrace', { threadId: stopped.body?.threadId });
+        assert.equal(stack.stackFrames[0].line, 13);
+        assert.match(stack.stackFrames[0].source?.path ?? '', /Calc\.Test\.pas$/i);
+        await session.customRequest('continue', { threadId: stopped.body?.threadId });
+        const exited = await within('the end of the test runner', seen.event('exited'));
+        assert.equal(exited.body?.exitCode, 0);
+        await within('the end of the session', seen.terminated);
+        await within('the end of the test run', Promise.resolve(debugging));
+        assert.match(seen.output(), /@@nik-test \{"event":"pass","unit":"Calc\.Test","class":"TCalcTests","method":"DoublesTwo"/);
+      } finally {
+        vscode.debug.removeBreakpoints([breakpoint]);
+        seen.dispose();
+      }
+    }
+  ],
+  [
     'shows the compiler diagnostics of nik lsp for a file of the subfolder project',
     async () => {
       const editor = await open('example/hello/src/broken.pas');

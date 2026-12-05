@@ -46,6 +46,34 @@ async function main() {
   write(path.join(workspace, 'example', 'hello', 'src', 'hello.pas'), program('hello'));
   write(path.join(workspace, 'tool.ts'), 'export const tool = 1;\n');
   write(path.join(workspace, 'example', 'hello', 'src', 'broken.pas'), 'unit broken;\ninterface\nimplementation\nbegin\n  Undefined1 := 1;\nend.\n');
+  // A unit with a test unit in the root project, for debugging a test from the Test Explorer
+  write(
+    path.join(workspace, 'src', 'Calc.pas'),
+    'unit Calc;\n{$mode objfpc}{$H+}\ninterface\nfunction Twice(N: Integer): Integer;\nimplementation\nfunction Twice(N: Integer): Integer;\nbegin\n  Result := N * 2;\nend;\nend.\n'
+  );
+  write(
+    path.join(workspace, 'src', 'Calc.Test.pas'),
+    [
+      'unit Calc.Test;',
+      '{$mode objfpc}{$H+}',
+      'interface',
+      'uses fpcunit, testregistry, Calc;',
+      'type',
+      '  TCalcTests = class(TTestCase)',
+      '  published',
+      '    procedure DoublesTwo;',
+      '  end;',
+      'implementation',
+      'procedure TCalcTests.DoublesTwo;',
+      'begin',
+      '  AssertEquals(4, Twice(2));',
+      'end;',
+      'initialization',
+      '  RegisterTest(TCalcTests);',
+      'end.',
+      ''
+    ].join('\n')
+  );
 
   const userData = path.join(base, 'user-data');
   write(
