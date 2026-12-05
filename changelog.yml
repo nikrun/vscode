@@ -7,6 +7,7 @@ changelog:
         - 'Add native Language Status integration (`Object Pascal` / `nik.yaml` status flyout with active profile switching & missing-SDK warnings), commit-aware SDK install/update commands (`nik sdk install`, `nik sdk update`), and interactive `nik init` project scaffolding'
         - 'Add Object Pascal TextMate grammar (`&`-escaped identifiers, `.Member` accessors, directives, attributes) and instant zero-dialog `Ctrl+Shift+B` build execution'
         - 'Add Test Explorer support for `nik test` (test discovery via `nik test --list --json`, runs via `nik test --json-stream`), `nikrun.runTests` / `nikrun.runTestsClean` / `nikrun.refreshTests` commands, the `nikrun.test.autoRefresh` setting, and a `test` task command in the `Test` task group'
+        - 'Add Free Pascal debugging through `nik dap`: F5 builds the project with `nik build` and debugs it without a `launch.json`, Ctrl+F5 runs it without debugging, the Run and Debug view offers one configuration per `nik.yaml` profile, and `nik` launch configurations accept `program`, `args`, `env`, `cwd`, `stopOnEntry` and `buildBeforeLaunch` (a `preLaunchTask` replaces the build)'
         - 'Bundle the extension with `esbuild` and generate CycloneDX JSON SBOMs (`*-sbom.cdx.json`) during builds'
       changed: []
       deprecated: []
