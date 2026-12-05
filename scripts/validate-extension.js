@@ -157,6 +157,25 @@ assert.strictEqual(providerRegistrations.filter((r) => r.includes('debugConfigPr
   'The resolving debug configuration provider must be registered exactly once');
 console.log('[PASS] Verified the debug configuration providers resolve once');
 
+// Configuration snippets are snippets: an unescaped ${workspaceFolder} is a snippet variable that VS Code
+// replaces when inserting the snippet (by nothing, or by its name as placeholder), so launch variables
+// must be written as \${...}; numbered placeholders such as ${1:program} stay.
+const snippetStrings = (value) =>
+  typeof value === 'string'
+    ? [value]
+    : value && typeof value === 'object'
+      ? Object.values(value).flatMap(snippetStrings)
+      : [];
+for (const snippet of nikDebugger.configurationSnippets ?? []) {
+  for (const text of snippetStrings(snippet.body)) {
+    assert.ok(
+      !/(^|[^\\])\$\{(?!\d)/.test(text),
+      `Configuration snippet '${snippet.label}' must escape launch variables as \\\${...}: ${text}`
+    );
+  }
+}
+console.log('[PASS] Verified configuration snippets escape launch variables');
+
 for (const cmd of ['nikrun.runTests','nikrun.runTestsClean', 'nikrun.refreshTests']) {
   assert.ok(declaredCommands.has(cmd), `Missing contributed command '${cmd}'`);
 }

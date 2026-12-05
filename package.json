@@ -289,7 +289,7 @@
               "type": "nik",
               "request": "launch",
               "name": "Debug Nikrun Project",
-              "cwd": "${workspaceFolder}"
+              "cwd": "^\"\\${workspaceFolder}\""
             }
           },
           {
@@ -299,8 +299,8 @@
               "type": "nik",
               "request": "launch",
               "name": "Launch Free Pascal Executable",
-              "program": "${workspaceFolder}/.nik/bin/${1:program}",
-              "cwd": "${workspaceFolder}",
+              "program": "^\"\\${workspaceFolder}/.nik/bin/${1:program}\"",
+              "cwd": "^\"\\${workspaceFolder}\"",
               "buildBeforeLaunch": false
             }
           }
