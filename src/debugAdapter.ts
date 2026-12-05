@@ -41,33 +41,6 @@ export class NikDebugConfigurationProvider implements vscode.DebugConfigurationP
     this.verifiedDapExe = undefined;
   }
 
-  public provideDebugConfigurations(
-    folder: vscode.WorkspaceFolder | undefined
-  ): vscode.ProviderResult<vscode.DebugConfiguration[]> {
-    const project = this.projectFor(folder?.uri.fsPath);
-    const base = zeroConfigLaunch(project) as vscode.DebugConfiguration | undefined;
-    if (!base || !project) {
-      return [];
-    }
-
-    const activeProfile = getActiveProfile();
-    const configs: vscode.DebugConfiguration[] = [base];
-    for (const profile of discoverProfilesFromManifest(project.manifestPath)) {
-      if (profile === activeProfile) {
-        continue;
-      }
-      configs.push({
-        type: NikDebugType,
-        request: 'launch',
-        name: `Debug Nikrun Project (${profile})`,
-        profile,
-        cwd: project.dir,
-        manifest: project.manifestPath
-      });
-    }
-    return configs;
-  }
-
   public resolveDebugConfiguration(
     folder: vscode.WorkspaceFolder | undefined,
     config: vscode.DebugConfiguration
@@ -219,6 +192,43 @@ export class NikDebugConfigurationProvider implements vscode.DebugConfigurationP
       stopOnEntry: normalized.stopOnEntry,
       noDebug: normalized.noDebug
     };
+  }
+}
+
+/**
+ * Offers one configuration per `nik.yaml` profile in the Run and Debug view. Registered only for
+ * dynamic configurations: a new launch.json gets the portable `initialConfigurations` of package.json
+ * instead of absolute paths, and resolving stays with the one `NikDebugConfigurationProvider`, because
+ * VS Code runs the resolve methods of every provider registered for the type (twice would build twice).
+ */
+export class NikDynamicDebugConfigurationProvider implements vscode.DebugConfigurationProvider {
+  constructor(private readonly projectFor: ProjectLookup) {}
+
+  public provideDebugConfigurations(
+    folder: vscode.WorkspaceFolder | undefined
+  ): vscode.ProviderResult<vscode.DebugConfiguration[]> {
+    const project = this.projectFor(folder?.uri.fsPath);
+    const base = zeroConfigLaunch(project) as vscode.DebugConfiguration | undefined;
+    if (!base || !project) {
+      return [];
+    }
+
+    const activeProfile = getActiveProfile();
+    const configs: vscode.DebugConfiguration[] = [base];
+    for (const profile of discoverProfilesFromManifest(project.manifestPath)) {
+      if (profile === activeProfile) {
+        continue;
+      }
+      configs.push({
+        type: NikDebugType,
+        request: 'launch',
+        name: `Debug Nikrun Project (${profile})`,
+        profile,
+        cwd: project.dir,
+        manifest: project.manifestPath
+      });
+    }
+    return configs;
   }
 }
 

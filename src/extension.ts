@@ -15,7 +15,8 @@ import { hasDefaultBuildTask } from './buildKey';
 import { NikDebugType } from './dapConfig';
 import {
   NikDebugAdapterDescriptorFactory,
-  NikDebugConfigurationProvider
+  NikDebugConfigurationProvider,
+  NikDynamicDebugConfigurationProvider
 } from './debugAdapter';
 import { NikLspManager } from './lspClient';
 import { settingsImpact } from './lspSettings';
@@ -360,7 +361,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.debug.registerDebugConfigurationProvider(NikDebugType, debugConfigProvider),
     vscode.debug.registerDebugConfigurationProvider(
       NikDebugType,
-      debugConfigProvider,
+      new NikDynamicDebugConfigurationProvider(projectLookup),
       vscode.DebugConfigurationProviderTriggerKind.Dynamic
     ),
     vscode.debug.registerDebugAdapterDescriptorFactory(NikDebugType, debugAdapterFactory),

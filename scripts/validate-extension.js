@@ -136,6 +136,27 @@ assert.ok(nikDebugger.configurationAttributes?.launch, "Debugger 'nik' must decl
 assert.ok(Array.isArray(nikDebugger.initialConfigurations) && nikDebugger.initialConfigurations.length > 0, "Debugger 'nik' must declare initialConfigurations");
 console.log('[PASS] Verified nik dap debugger & breakpoint contributions');
 
+// VS Code runs the resolve methods of every provider registered for a debug type, so the provider
+// that builds before launching must be registered exactly once, and the one registered for dynamic
+// configurations must not resolve (or F5 would build twice).
+const debugAdapterSource = fs.readFileSync(path.join(rootDir, 'src', 'debugAdapter.ts'), 'utf8');
+const classBody = (name) => {
+  const start = debugAdapterSource.indexOf(`export class ${name} `);
+  assert.ok(start >= 0, `src/debugAdapter.ts must declare ${name}`);
+  const next = debugAdapterSource.indexOf('\nexport class ', start + 1);
+  return debugAdapterSource.slice(start, next < 0 ? undefined : next);
+};
+assert.ok(!classBody('NikDebugConfigurationProvider').includes('provideDebugConfigurations('),
+  'NikDebugConfigurationProvider must not provide configurations: launch.json gets initialConfigurations');
+assert.ok(!/resolveDebugConfiguration/.test(classBody('NikDynamicDebugConfigurationProvider')),
+  'NikDynamicDebugConfigurationProvider must not resolve configurations');
+const extensionSource = fs.readFileSync(path.join(rootDir, 'src', 'extension.ts'), 'utf8');
+const providerRegistrations = extensionSource.match(/registerDebugConfigurationProvider\([^;]*?\)\s*,/gs) ?? [];
+assert.strictEqual(providerRegistrations.length, 2, 'Expected one resolving and one dynamic debug configuration provider');
+assert.strictEqual(providerRegistrations.filter((r) => r.includes('debugConfigProvider')).length, 1,
+  'The resolving debug configuration provider must be registered exactly once');
+console.log('[PASS] Verified the debug configuration providers resolve once');
+
 for (const cmd of ['nikrun.runTests','nikrun.runTestsClean', 'nikrun.refreshTests']) {
   assert.ok(declaredCommands.has(cmd), `Missing contributed command '${cmd}'`);
 }
