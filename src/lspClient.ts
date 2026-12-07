@@ -113,8 +113,8 @@ export class NikLspManager implements vscode.Disposable {
 
     await this.stopInternal();
 
-    // `nik lsp` looks for nik.yaml in the root of the first workspace folder before it walks up
-    // from its working directory; `--manifest` makes it use the active project in any case.
+    // Without `--manifest`, `nik lsp` only takes the nik.yaml in the first workspace folder;
+    // `--manifest` makes it use the active project, wherever it lies in the workspace.
     const project = this.project();
     const lspSubArgs = nikLspArgs({
       profile: getActiveProfile(),
