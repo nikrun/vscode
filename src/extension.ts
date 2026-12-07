@@ -219,7 +219,7 @@ async function initWorkspaceProject(): Promise<void> {
   }
 }
 
-/** The profiles of the active project as `nik manifest` lists them; undefined after a reported failure. */
+/** The profiles of the active project as `nik inspect manifest` lists them; undefined after a reported failure. */
 async function projectProfiles(): Promise<string[] | undefined> {
   const manifestPath = activeProject()?.manifestPath;
   if (!manifestPath) {

@@ -16,7 +16,7 @@ import {
 } from './manifestInfo';
 import { NikCommandError, parseNikJson } from './nikJson';
 
-// The documented output of `nik manifest --json` (cli main, a project with a profile `fpc322`).
+// The documented output of `nik inspect manifest --json` (cli main, a project with a profile `fpc322`).
 const sample =
   '{"success":true,"manifestPath":"C:\\\\Dev\\\\nikrun\\\\cli\\\\nik.yaml","projectDir":"C:\\\\Dev\\\\nikrun\\\\cli",' +
   '"kind":"program","name":"nik","profiles":["debug","release","fpc322"],"activeProfile":"fpc322",' +
@@ -36,6 +36,7 @@ function info(resolved: Partial<ManifestInfo['resolved']> = {}, profiles = ['deb
 describe('manifestArgs', () => {
   it('names the profile and the manifest of the active project', () => {
     assert.deepEqual(manifestArgs('release', '/work/app/nik.yaml'), [
+      'inspect',
       'manifest',
       '--profile',
       'release',
@@ -47,7 +48,7 @@ describe('manifestArgs', () => {
 
 describe('parseManifestInfo', () => {
   it('reads the documented response', () => {
-    const parsed = parseManifestInfo(parseNikJson<unknown>(sample, '', null, 'nik manifest'));
+    const parsed = parseManifestInfo(parseNikJson<unknown>(sample, '', null, 'nik inspect manifest'));
     assert.deepEqual(parsed, {
       manifestPath: 'C:\\Dev\\nikrun\\cli\\nik.yaml',
       projectDir: 'C:\\Dev\\nikrun\\cli',
@@ -110,13 +111,13 @@ describe('parseManifestInfo', () => {
 
 describe('nikLacksManifestCommand', () => {
   it('recognises the unknown command error of an older nik', () => {
-    // nik 0.4.0: `nik manifest --json` prints this error object and exits with 2
+    // nik 0.4.0: `nik inspect manifest --json` prints this error object and exits with 2
     assert.equal(
-      nikLacksManifestCommand('unknown command "manifest" for "nik". Run \'nik --help\' for usage.'),
+      nikLacksManifestCommand('unknown command "inspect" for "nik". Run \'nik --help\' for usage.'),
       true
     );
     // without --json handling: the plain error line on stderr
-    assert.equal(nikLacksManifestCommand('error: Unknown command "manifest" for "nik"'), true);
+    assert.equal(nikLacksManifestCommand('error: Unknown command "inspect" for "nik"'), true);
   });
 
   it('leaves other errors alone', () => {
@@ -204,8 +205,8 @@ describe('failedStatus', () => {
     assert.equal(status.problem, "nik.yaml:3: Unknown key 'tolchain' in program.");
   });
 
-  it('asks to update a nik without nik manifest', () => {
-    const status = failedStatus('unknown command "manifest" for "nik". Run \'nik --help\' for usage.');
+  it('asks to update a nik without nik inspect manifest', () => {
+    const status = failedStatus('unknown command "inspect" for "nik". Run \'nik --help\' for usage.');
     assert.equal(status.severity, 'error');
     assert.equal(status.text, 'nik is too old for this extension');
     assert.equal(status.detail, nikTooOldMessage());
@@ -275,10 +276,10 @@ describe('queryToolchainStatus', () => {
     assert.equal(status.undefinedProfile, false);
   });
 
-  it('does not query again for debug or for a nik without nik manifest', async () => {
+  it('does not query again for debug or for a nik without nik inspect manifest', async () => {
     for (const [profile, message] of [
       ['Debug', 'invalid YAML'],
-      ['ci', 'unknown command "manifest" for "nik".']
+      ['ci', 'unknown command "inspect" for "nik".']
     ]) {
       const asked: string[] = [];
       const status = await queryToolchainStatus(async (p) => {

@@ -134,7 +134,7 @@ export function zeroConfigLaunch(
 
 /**
  * The configurations of the Run and Debug view: the zero-config launch with the active profile, then
- * one per other profile `nik manifest` lists.
+ * one per other profile `nik inspect manifest` lists.
  */
 export function profileLaunchConfigs(
   project: Project | undefined,

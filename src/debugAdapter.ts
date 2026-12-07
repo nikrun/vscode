@@ -199,7 +199,7 @@ export class NikDynamicDebugConfigurationProvider implements vscode.DebugConfigu
       try {
         profiles = (await queryManifest(nikExe, project.manifestPath, activeProfile)).profiles;
       } catch {
-        // Without `nik manifest` (an old or broken nik) only the active profile is offered.
+        // Without `nik inspect manifest` (an old or broken nik) only the active profile is offered.
         profiles = [];
       }
     }

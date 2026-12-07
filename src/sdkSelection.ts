@@ -49,7 +49,7 @@ export interface SdkPickItem {
 
 /**
  * Arguments of `nik sdk` that install Free Pascal `version`: the build `nik sdk install` picks for this
- * machine, or with `target` (a triplet such as `x86_64-linux`, as `nik manifest` reports it) the build for
+ * machine, or with `target` (a triplet such as `x86_64-linux`, as `nik inspect manifest` reports it) the build for
  * that target.
  */
 export function sdkInstallArgs(version: string, target?: string): string[] {

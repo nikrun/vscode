@@ -131,7 +131,7 @@ export class NikStatusBar implements vscode.Disposable {
       return;
     }
     if (status.problem) {
-      this.log(`[Nikrun] nik manifest failed for ${manifestPath} (profile ${profile}): ${status.problem}`);
+      this.log(`[Nikrun] nik inspect manifest failed for ${manifestPath} (profile ${profile}): ${status.problem}`);
     }
     this.missingSdk = status.sdkMissing;
     if (status.undefinedProfile) {

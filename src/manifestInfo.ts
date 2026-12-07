@@ -1,5 +1,5 @@
 /**
- * The facts of `nik.yaml` as `nik manifest --json` reports them, and what the Language Status shows
+ * The facts of `nik.yaml` as `nik inspect manifest --json` reports them, and what the Language Status shows
  * for them. Kept free of the `vscode` API so it can be unit-tested.
  *
  * The extension never reads `nik.yaml` itself: profiles, Free Pascal version, target and SDK come from
@@ -8,13 +8,13 @@
 
 import { errorMessage } from './nikJson';
 
-/** The `nik` release that introduced `nik manifest`, the oldest one this extension works with. */
+/** The `nik` release that introduced `nik inspect manifest`, the oldest one this extension works with. */
 export const MinimumNikVersion = '0.5.0';
 
 /** Where the installation (and update) of `nik` is described. */
 export const NikInstallUrl = 'https://nikrun.dev/docs/installation';
 
-/** The successful response of `nik manifest --json`. */
+/** The successful response of `nik inspect manifest --json`. */
 export interface ManifestInfo {
   manifestPath: string;
   projectDir: string;
@@ -35,13 +35,13 @@ export interface ManifestInfo {
   };
 }
 
-/** The arguments of `nik manifest` for `profile` and the manifest `manifestPath`, without `--json`. */
+/** The arguments of `nik inspect manifest` for `profile` and the manifest `manifestPath`, without `--json`. */
 export function manifestArgs(profile: string, manifestPath: string): string[] {
-  return ['manifest', '--profile', profile, '--manifest', manifestPath];
+  return ['inspect', 'manifest', '--profile', profile, '--manifest', manifestPath];
 }
 
 function invalid(field: string): Error {
-  return new Error(`'nik manifest --json' printed an unexpected response (${field}).`);
+  return new Error(`'nik inspect manifest --json' printed an unexpected response (${field}).`);
 }
 
 function requireString(value: unknown, field: string): string {
@@ -55,7 +55,7 @@ function requireStringOrNull(value: unknown, field: string): string | null {
   return value === null ? null : requireString(value, field);
 }
 
-/** Checks the parsed JSON of `nik manifest --json` and returns it typed; throws when a field is wrong. */
+/** Checks the parsed JSON of `nik inspect manifest --json` and returns it typed; throws when a field is wrong. */
 export function parseManifestInfo(value: unknown): ManifestInfo {
   if (typeof value !== 'object' || value === null) {
     throw invalid('not an object');
@@ -95,16 +95,16 @@ export function parseManifestInfo(value: unknown): ManifestInfo {
 }
 
 /**
- * True when `nik` rejected `manifest` as an unknown command, i.e. it is older than `MinimumNikVersion`.
- * `nik` reports that as `unknown command "manifest" for "nik"` (JSON error object or plain stderr).
+ * True when `nik` rejected `inspect` as an unknown command, i.e. it is older than `MinimumNikVersion`.
+ * `nik` reports that as `unknown command "inspect" for "nik"` (JSON error object or plain stderr).
  */
 export function nikLacksManifestCommand(message: string): boolean {
-  return /unknown command "manifest"/i.test(message);
+  return /unknown command "inspect"/i.test(message);
 }
 
-/** The message for a `nik` without `nik manifest`. */
+/** The message for a `nik` without `nik inspect manifest`. */
 export function nikTooOldMessage(): string {
-  return `Nikrun for VS Code needs nik ${MinimumNikVersion} or newer (nik manifest). Update nik by running its install command again (${NikInstallUrl}).`;
+  return `Nikrun for VS Code needs nik ${MinimumNikVersion} or newer (nik inspect manifest). Update nik by running its install command again (${NikInstallUrl}).`;
 }
 
 /** True when `profiles` contains `profile`; `nik` matches profile names regardless of letter case. */

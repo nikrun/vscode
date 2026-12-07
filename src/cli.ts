@@ -243,9 +243,9 @@ export function execNikJson<T>(nikExe: string, subArgs: string[], cwd?: string):
 }
 
 /**
- * `nik manifest --json`, run in the project directory, for the manifest `manifestPath` resolved with `profile`: profiles, Free Pascal
+ * `nik inspect manifest --json`, run in the project directory, for the manifest `manifestPath` resolved with `profile`: profiles, Free Pascal
  * version, target and SDK as `nik build` sees them. Rejects like `execNikJson`, also for a `nik`
- * without `nik manifest` (see `nikLacksManifestCommand`).
+ * without `nik inspect manifest` (see `nikLacksManifestCommand`).
  */
 export async function queryManifest(nikExe: string, manifestPath: string, profile: string): Promise<ManifestInfo> {
   return parseManifestInfo(await execNikJson<unknown>(nikExe, manifestArgs(profile, manifestPath), path.dirname(manifestPath)));
