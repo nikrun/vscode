@@ -8,7 +8,7 @@
     - Runs build-lib Pester tests and extension validation tests when -RunTests is active.
     - Generates CycloneDX npm SBOM (nikrun-vscode-<VersionTag>-sbom.cdx.json).
     - Bundles TypeScript via esbuild and packages nikrun-vscode-<VersionTag>.vsix (+ .sha256).
-    - Generates release-notes.json and manifest.json in -OutDir.
+    - Generates release-notes.md and manifest.json in -OutDir.
 #>
 [CmdletBinding(PositionalBinding = $false)]
 param (
@@ -117,24 +117,16 @@ try {
 
     $releaseNotesFile = $null
     if ($GenerateSpecs) {
-        Write-Host "  -> Generating release-notes.json and manifest.json..."
-        $changelogPath = Join-Path $RootDir "changelog.yml"
-        $releaseNotesFile = New-ReleaseNotesSpec `
-            -ChangelogPath $changelogPath `
-            -CleanVersion $CleanVersion `
+        Write-Host "  -> Generating release-notes.md and manifest.json..."
+        $repoSlug = if ($env:GITHUB_REPOSITORY) { $env:GITHUB_REPOSITORY } else { "nikrun/vscode" }
+        $releaseNotesFile = New-GitReleaseNotesMarkdown `
+            -RepoDir $RootDir `
             -ProductKey "nikrun-vscode" `
             -VersionTag $VersionTag `
-            -OutDir $ResolvedOutDir
-
-        $mdOutPath = Join-Path (Join-Path $RootDir ".work") "release-notes.md"
-        New-ReleaseNotesMarkdown `
-            -ChangelogPath $changelogPath `
-            -CleanVersion $CleanVersion `
-            -ProductName "Nikrun for VS Code" `
-            -VersionTag $VersionTag `
-            -OutputPath $mdOutPath | Out-Null
+            -OutDir $ResolvedOutDir `
+            -Repository $repoSlug
     } else {
-        Write-Host "  -> Skipping release-notes.json generation (GenerateSpecs = false); generating manifest.json..."
+        Write-Host "  -> Skipping release-notes.md generation (GenerateSpecs = false); generating manifest.json..."
     }
 
     $specs = [ordered]@{}

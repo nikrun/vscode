@@ -107,7 +107,6 @@ vscode/
 ├── language-configuration.json        # Brackets, comments, folding & indentation rules
 ├── package.json                       # Extension manifest (`nikrun.vscode`)
 ├── version.txt                        # Single source of truth SemVer
-├── changelog.yml                      # Structured Keep-a-Changelog release history
 └── build.ps1                          # Full compile, test, CycloneDX SBOM & VSIX build script
 ```
 
@@ -127,7 +126,7 @@ vscode/
    npm install
    npm run compile
    ```
-   Or run the full release packaging & verification pipeline (`.vsix`, CycloneDX SBOM, `release-notes.json`, and `manifest.json` in `.out/`):
+   Or run the full release packaging & verification pipeline (`.vsix`, CycloneDX SBOM, `release-notes.md`, and `manifest.json` in `.out/`):
    ```powershell
    .\build.ps1
    ```
