@@ -105,7 +105,7 @@ async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string,
     );
 
     const hostTarget = hostTriplets(host)[0];
-    const uniqueVersions = Array.from(new Set(remote.sdks.map((s) => s.fpcVersion)));
+    const uniqueVersions = Array.from(new Set(remote.sdks.map((s) => s.fpc.version)));
     const items = uniqueVersions
       .map((ver) => sdkPickItem(remote.sdks, ver, host))
       .filter((item): item is SdkPickItem => item !== undefined);

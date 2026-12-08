@@ -10,21 +10,18 @@ import { parseNikJson } from './nikJson';
 import { HostTarget, RemoteSdkEntry, sdkHostTarget } from './sdkSelection';
 
 export interface InstalledSdkItem {
-  sdkId: string;
-  fpcVersion: string;
-  gitCommit?: string;
-  targetOs: string;
-  targetCpu: string;
-  targetTriplet: string;
+  id: string;
+  fpc: { version: string };
+  git: { ref?: string; commit?: string | null };
+  target: { os: string; cpu: string; triplet: string };
   installPath: string;
 }
 
 export interface RemoteSdkItem extends RemoteSdkEntry {
-  sdkId: string;
-  targetOs: string;
-  targetCpu: string;
+  id: string;
+  target: { os: string; cpu: string; triplet: string };
   sizeBytes: number;
-  installedSdkId?: string | null;
+  installedId?: string | null;
 }
 
 export interface SdkListResponse {

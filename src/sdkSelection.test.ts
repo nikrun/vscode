@@ -11,7 +11,7 @@ import {
 } from './sdkSelection';
 
 function entry(triplet: string, commit: string, builtAtUtc: string, extra: Partial<RemoteSdkEntry> = {}): RemoteSdkEntry {
-  return { fpcVersion: '3.2.2', targetTriplet: triplet, gitCommit: commit, builtAtUtc, installed: false, ...extra };
+  return { fpc: { version: '3.2.2' }, target: { triplet }, git: { commit }, builtAtUtc, installed: false, ...extra };
 }
 
 describe('formatShortCommit', () => {
@@ -103,13 +103,13 @@ describe('pickHostRemoteEntry', () => {
     const older = entry('aarch64-linux', 'o1', '2026-03-01T10:00:00Z');
     const tie = entry('aarch64-linux', 't1', '2026-05-01T10:00:00Z');
     assert.equal(pickHostRemoteEntry([older, newest, tie], '3.2.2', linuxArm), newest);
-    assert.equal(pickHostRemoteEntry([entry('aarch64-linux', 'x', ''), { ...older, builtAtUtc: undefined }], '3.2.2', linuxArm)?.gitCommit, 'x');
+    assert.equal(pickHostRemoteEntry([entry('aarch64-linux', 'x', ''), { ...older, builtAtUtc: undefined }], '3.2.2', linuxArm)?.git.commit, 'x');
     assert.equal(pickHostRemoteEntry([{ ...older, builtAtUtc: undefined }, newest], '3.2.2', linuxArm), newest);
   });
 
   it('matches version and triplet like nik, ignoring letter case', () => {
-    const upper = { ...entry('AArch64-Linux', 'u1', '2026-01-01'), fpcVersion: '3.2.2' };
-    assert.equal(pickHostRemoteEntry([upper, { ...upper, fpcVersion: '3.3.1' }], '3.2.2', linuxArm), upper);
+    const upper = { ...entry('AArch64-Linux', 'u1', '2026-01-01'), fpc: { version: '3.2.2' } };
+    assert.equal(pickHostRemoteEntry([upper, { ...upper, fpc: { version: '3.3.1' } }], '3.2.2', linuxArm), upper);
   });
 
   it('falls back to x86_64 on Windows ARM64 only when there is no native build', () => {
@@ -177,7 +177,7 @@ describe('sdkPickItem', () => {
       version: '3.2.2',
       subcommand: 'install'
     });
-    assert.equal(sdkPickItem([{ ...own, gitCommit: undefined }], '3.2.2', host)?.description, 'Download & Install');
+    assert.equal(sdkPickItem([{ ...own, git: { commit: undefined } }], '3.2.2', host)?.description, 'Download & Install');
   });
 
   it('offers nothing for a version without a build for the host', () => {

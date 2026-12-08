@@ -17,9 +17,9 @@ export interface HostTarget {
 
 /** The fields of a `nik sdk list --remote --json` entry the selection reads. */
 export interface RemoteSdkEntry {
-  fpcVersion: string;
-  targetTriplet: string;
-  gitCommit?: string;
+  fpc: { version: string };
+  target: { triplet: string };
+  git: { commit?: string | null };
   builtAtUtc?: string;
   /** An SDK of the same version and target is installed (this build or another one). */
   installed: boolean;
@@ -120,8 +120,8 @@ export function pickHostRemoteEntry<T extends RemoteSdkEntry>(
     let newest: T | undefined;
     for (const e of entries) {
       if (
-        e.fpcVersion.toLowerCase() === version.toLowerCase() &&
-        e.targetTriplet.toLowerCase() === triplet &&
+        e.fpc.version.toLowerCase() === version.toLowerCase() &&
+        e.target.triplet.toLowerCase() === triplet &&
         (newest === undefined || (e.builtAtUtc ?? '') > (newest.builtAtUtc ?? ''))
       ) {
         newest = e;
@@ -149,7 +149,7 @@ export function sdkPickItem(entries: readonly RemoteSdkEntry[], version: string,
   if (entry.installed && entry.updateAvailable) {
     return {
       label: `$(sync) FPC ${version}`,
-      description: `Newer build available (${formatShortCommit(entry.installedCommit)} → ${formatShortCommit(entry.gitCommit)})`,
+      description: `Newer build available (${formatShortCommit(entry.installedCommit)} → ${formatShortCommit(entry.git.commit)})`,
       detail: `nik sdk update ${version}`,
       version,
       subcommand: 'update'
@@ -158,7 +158,7 @@ export function sdkPickItem(entries: readonly RemoteSdkEntry[], version: string,
   if (entry.installed) {
     return {
       label: `$(check) FPC ${version}`,
-      description: `Installed, newest build (${formatShortCommit(entry.installedCommit ?? entry.gitCommit)})`,
+      description: `Installed, newest build (${formatShortCommit(entry.installedCommit ?? entry.git.commit)})`,
       detail: `nik sdk install ${version}`,
       version,
       subcommand: 'install'
@@ -166,7 +166,7 @@ export function sdkPickItem(entries: readonly RemoteSdkEntry[], version: string,
   }
   return {
     label: `$(cloud-download) FPC ${version}`,
-    description: entry.gitCommit ? `Download & Install (${formatShortCommit(entry.gitCommit)})` : 'Download & Install',
+    description: entry.git.commit ? `Download & Install (${formatShortCommit(entry.git.commit)})` : 'Download & Install',
     detail: `nik sdk install ${version}`,
     version,
     subcommand: 'install'
