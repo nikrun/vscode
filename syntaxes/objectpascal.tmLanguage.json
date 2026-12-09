@@ -25,7 +25,7 @@
           "end": "\\}",
           "beginCaptures": {
             "1": { "name": "punctuation.definition.directive.begin.pascal" },
-            "2": { "name": "keyword.control.directive.pascal" }
+            "2": { "name": "keyword.preprocessor.directive.pascal" }
           },
           "endCaptures": {
             "0": { "name": "punctuation.definition.directive.end.pascal" }
@@ -40,7 +40,7 @@
           "end": "\\*\\)",
           "beginCaptures": {
             "1": { "name": "punctuation.definition.directive.begin.pascal" },
-            "2": { "name": "keyword.control.directive.pascal" }
+            "2": { "name": "keyword.preprocessor.directive.pascal" }
           },
           "endCaptures": {
             "0": { "name": "punctuation.definition.directive.end.pascal" }
@@ -54,7 +54,7 @@
     "directive-body": {
       "patterns": [
         {
-          "name": "keyword.control.directive.pascal",
+          "name": "keyword.preprocessor.directive.pascal",
           "match": "(?i)\\b[A-Z]\\d?(?=[+\\-]\\s*(?:,|\\}|\\*\\)|$))"
         },
         {

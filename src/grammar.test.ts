@@ -183,13 +183,13 @@ describe('grammar: compiler directives', () => {
 
   it('gives the name capture the directive keyword scope', () => {
     for (const pattern of loadGrammar().repository.directives.patterns ?? []) {
-      assert.equal(pattern.beginCaptures?.['2']?.name, 'keyword.control.directive.pascal');
+      assert.equal(pattern.beginCaptures?.['2']?.name, 'keyword.preprocessor.directive.pascal');
     }
   });
 
   it('scopes switches but not symbols inside the directive body', () => {
     const body = rule('directive-body').patterns ?? [];
-    assert.deepEqual(scan(body, ' R+,Q-'), ['R=keyword.control.directive.pascal', 'Q=keyword.control.directive.pascal']);
+    assert.deepEqual(scan(body, ' R+,Q-'), ['R=keyword.preprocessor.directive.pascal', 'Q=keyword.preprocessor.directive.pascal']);
     assert.deepEqual(scan(body, ' ERROR'), ['ERROR=variable.other.directive.pascal']);
     assert.deepEqual(scan(body, ' X-1'), ['X=variable.other.directive.pascal', '1=constant.numeric.directive.pascal']);
     assert.deepEqual(scan(body, ' defined(DEBUG)'), ['defined=support.function.directive.pascal', 'DEBUG=variable.other.directive.pascal']);
