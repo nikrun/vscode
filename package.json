@@ -421,6 +421,18 @@
           "default": true,
           "description": "Check the whole project after each save, as `nik build` compiles it (a package: the test runner of `nik test`), so the Problems panel also shows errors in files that no open file reaches. `false` starts `nik lsp --no-project-check` (requires `nik` 0.5.0 or newer)."
         },
+        "nikrun.inactiveRegions.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Dim inactive conditional compilation blocks (`{$IFDEF}`, `{$IF}`, `{$ELSE}`) resolved by `nik lsp` using the active `nik.yaml` profile and defines."
+        },
+        "nikrun.inactiveRegions.opacity": {
+          "type": "number",
+          "default": 0.5,
+          "minimum": 0.1,
+          "maximum": 1,
+          "description": "Opacity applied to inactive conditional compilation blocks when `nikrun.inactiveRegions.enabled` is true."
+        },
         "nikrun.trace.server": {
           "type": "string",
           "enum": [

@@ -1,3 +1,5 @@
+import { InactiveRegionsSettings } from './inactiveRegions';
+
 /**
  * Id of the `nik lsp` language client. vscode-languageclient reads the trace level from the
  * setting `<id>.trace.server`, so the id must match the contributed `nikrun.trace.server`.
@@ -28,6 +30,8 @@ export interface SettingsImpact {
   readonly toolchain: boolean;
   /** The language server must be restarted (or started, or stopped). */
   readonly server: boolean;
+  /** Inactive region decorations must be refreshed. */
+  readonly inactiveRegions: boolean;
 }
 
 /**
@@ -39,6 +43,7 @@ export function settingsImpact(affects: (section: string) => boolean): SettingsI
   return {
     binary: BinarySettings.some(affects),
     toolchain: ToolchainSettings.some(affects),
-    server: ServerSettings.some(affects)
+    server: ServerSettings.some(affects),
+    inactiveRegions: InactiveRegionsSettings.some(affects)
   };
 }

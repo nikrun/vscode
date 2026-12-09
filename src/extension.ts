@@ -20,6 +20,7 @@ import {
   NikDynamicDebugConfigurationProvider
 } from './debugAdapter';
 import { NikLspManager } from './lspClient';
+import { InactiveRegionsController } from './inactiveRegionsController';
 import { settingsImpact } from './lspSettings';
 import { nikLacksManifestCommand, nikTooOldMessage } from './manifestInfo';
 import { errorMessage } from './nikJson';
@@ -34,6 +35,7 @@ const NIK_SDK_TASK_TYPE = 'nik-sdk';
 
 let projectTracker: ProjectTracker | undefined;
 let lspManager: NikLspManager | undefined;
+let inactiveRegions: InactiveRegionsController | undefined;
 let statusBar: NikStatusBar | undefined;
 let testController: NikTestController | undefined;
 let taskProvider: NikTaskProvider | undefined;
@@ -382,7 +384,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const projectLookup = (folder?: string): Project | undefined =>
     folder ? tracker.projectIn(folder) : tracker.active;
 
-  lspManager = new NikLspManager(activeProject);
+  inactiveRegions = new InactiveRegionsController();
+  lspManager = new NikLspManager(activeProject, {
+    onInactiveRegions: (params) => inactiveRegions?.update(params),
+    onStopped: () => inactiveRegions?.clear()
+  });
   statusBar = new NikStatusBar((line) => lspManager?.log(line), activeProject);
   taskProvider = new NikTaskProvider(projectLookup, () => tracker.projects);
   testController = new NikTestController(activeProject);
@@ -398,6 +404,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const debugAdapterFactory = new NikDebugAdapterDescriptorFactory((line) => lspManager?.log(line));
 
   context.subscriptions.push(
+    inactiveRegions,
     lspManager,
     statusBar,
     testController,
@@ -477,6 +484,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       if (impact.toolchain) {
         await statusBar?.refresh();
         testController?.scheduleRefresh(true);
+      }
+      if (impact.inactiveRegions) {
+        inactiveRegions?.refreshSettings();
       }
       if (impact.server) {
         await restartOrStartLsp();

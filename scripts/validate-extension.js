@@ -215,6 +215,14 @@ for (const key of lspSettings.ServerSettings) {
 // `nik lsp` checks the project on save unless started with --no-project-check
 assert.strictEqual(contributedSettings['nikrun.lsp.checkProjectOnSave']?.type, 'boolean', 'nikrun.lsp.checkProjectOnSave must be a boolean');
 assert.strictEqual(contributedSettings['nikrun.lsp.checkProjectOnSave']?.default, true, 'nikrun.lsp.checkProjectOnSave must default to true');
+const inactiveRegions = require(path.join(rootDir, 'out', 'inactiveRegions.js'));
+for (const key of inactiveRegions.InactiveRegionsSettings) {
+  assert.ok(key in contributedSettings, `Inactive regions setting '${key}' is not contributed`);
+}
+assert.strictEqual(contributedSettings['nikrun.inactiveRegions.enabled']?.type, 'boolean', 'nikrun.inactiveRegions.enabled must be a boolean');
+assert.strictEqual(contributedSettings['nikrun.inactiveRegions.enabled']?.default, true, 'nikrun.inactiveRegions.enabled must default to true');
+assert.strictEqual(contributedSettings['nikrun.inactiveRegions.opacity']?.type, 'number', 'nikrun.inactiveRegions.opacity must be a number');
+assert.strictEqual(contributedSettings['nikrun.inactiveRegions.opacity']?.default, 0.5, 'nikrun.inactiveRegions.opacity must default to 0.5');
 console.log('[PASS] Verified language server settings');
 
 // `nik lsp` is the only source of nik.yaml diagnostics, hover and completion; a bundled JSON

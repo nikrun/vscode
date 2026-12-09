@@ -15,10 +15,16 @@ import {
   verifyNikSupportsLsp
 } from './cli';
 import { CrashRestarts } from './crashRestarts';
+import { InactiveRegionsNotification } from './inactiveRegions';
 import { LspClientId } from './lspSettings';
 import { nikLspArgs } from './nikArgs';
 import { Project } from './projectRoot';
 import { Version } from './version';
+
+export interface NikLspCallbacks {
+  readonly onInactiveRegions?: (params: unknown) => void;
+  readonly onStopped?: () => void;
+}
 
 export class NikLspManager implements vscode.Disposable {
   private client: LanguageClient | undefined;
@@ -29,7 +35,10 @@ export class NikLspManager implements vscode.Disposable {
   private channelDisposed = false;
 
   /** `project` returns the active Nikrun project, read at every start of `nik lsp`. */
-  constructor(private readonly project: () => Project | undefined) {
+  constructor(
+    private readonly project: () => Project | undefined,
+    private readonly callbacks?: NikLspCallbacks
+  ) {
     this.outputChannel = vscode.window.createOutputChannel('Nikrun Language Server');
     this.outputChannel.appendLine(`[Nikrun] Extension nikrun.vscode ${Version} loaded.`);
   }
@@ -175,6 +184,9 @@ export class NikLspManager implements vscode.Disposable {
       serverOptions,
       clientOptions
     );
+    nextClient.onNotification(InactiveRegionsNotification, (params: unknown) => {
+      this.callbacks?.onInactiveRegions?.(params);
+    });
 
     try {
       await nextClient.start();
@@ -199,6 +211,7 @@ export class NikLspManager implements vscode.Disposable {
       this.outputChannel.appendLine(`[Nikrun] Ignored error while stopping client: ${String(err)}`);
     } finally {
       watcher?.dispose();
+      this.callbacks?.onStopped?.();
     }
   }
 
