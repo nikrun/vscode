@@ -2,7 +2,7 @@
   "name": "vscode",
   "displayName": "Nikrun — Free Pascal & Object Pascal",
   "description": "Zero-config Free Pascal & Object Pascal IDE support powered by Nikrun (nik lsp, nik.yaml intelligence, profile status, instant builds & Test Explorer via nik test).",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "nikrun",
   "license": "GPL-3.0-or-later",
   "icon": "images/icon.png",
