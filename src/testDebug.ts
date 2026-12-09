@@ -98,6 +98,7 @@ export function testDebugConfiguration(launch: TestDebugLaunch): Record<string, 
     profile: launch.profile,
     ...(launch.manifest ? { manifest: launch.manifest } : {}),
     buildBeforeLaunch: false,
+    console: 'internalConsole',
     [TestRunKey]: launch.runId
   };
 }

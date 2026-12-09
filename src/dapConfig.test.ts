@@ -67,7 +67,8 @@ describe('normalizeNikLaunchConfig', () => {
       env: {},
       noDebug: false,
       stopOnEntry: false,
-      buildBeforeLaunch: true
+      buildBeforeLaunch: true,
+      console: 'externalTerminal'
     });
   });
 
@@ -86,7 +87,8 @@ describe('normalizeNikLaunchConfig', () => {
       env: {},
       noDebug: false,
       stopOnEntry: false,
-      buildBeforeLaunch: true
+      buildBeforeLaunch: true,
+      console: 'externalTerminal'
     });
   });
 
@@ -99,7 +101,8 @@ describe('normalizeNikLaunchConfig', () => {
         manifest: 'sub/nik.yaml',
         args: ['--flag', 42],
         env: { KEEP: 'yes', NUM: 7, FLAG: true, SKIP_OBJ: { nested: 1 }, SKIP_NULL: null },
-        stopOnEntry: true
+        stopOnEntry: true,
+        console: 'internalConsole'
       },
       { workspaceDir, project: sampleProject, activeProfile: 'debug' }
     );
@@ -113,7 +116,8 @@ describe('normalizeNikLaunchConfig', () => {
       env: { KEEP: 'yes', NUM: '7', FLAG: 'true' },
       noDebug: false,
       stopOnEntry: true,
-      buildBeforeLaunch: true
+      buildBeforeLaunch: true,
+      console: 'internalConsole'
     });
   });
 
@@ -128,7 +132,7 @@ describe('normalizeNikLaunchConfig', () => {
         noDebug: true,
         stopOnEntry: true
       },
-      { activeProfile: 'debug' }
+      { activeProfile: 'debug', defaultConsole: 'internalConsole' }
     );
     assert.deepEqual(normalized, {
       name: 'Debug Nikrun Project',
@@ -140,7 +144,8 @@ describe('normalizeNikLaunchConfig', () => {
       env: {},
       noDebug: true,
       stopOnEntry: false,
-      buildBeforeLaunch: false
+      buildBeforeLaunch: false,
+      console: 'internalConsole'
     });
   });
 
@@ -326,6 +331,13 @@ describe('launchConfigProblem', () => {
       launchConfigProblem({ request: 'attach' }),
       "nik dap starts programs (\"request\": \"launch\"); \"attach\" is not supported."
     );
+    assert.equal(launchConfigProblem({ console: 'externalTerminal' }), undefined);
+    assert.equal(launchConfigProblem({ console: 'internalConsole' }), undefined);
+    assert.equal(launchConfigProblem({ console: '  ' }), undefined);
+    assert.equal(
+      launchConfigProblem({ console: 'integratedTerminal' }),
+      'Unsupported "console" mode "integratedTerminal": expected "externalTerminal" or "internalConsole".'
+    );
   });
 });
 
@@ -397,7 +409,8 @@ describe('finalNikLaunch', () => {
         args: ['a b'],
         env: { K: 'v' },
         stopOnEntry: true,
-        noDebug: false
+        noDebug: false,
+        console: 'externalTerminal'
       }
     );
   });

@@ -11,6 +11,12 @@ import { formatDiagnostics } from './testRunState';
 /** VS Code debugger type contributed in package.json (`contributes.debuggers`). */
 export const NikDebugType = 'nik';
 
+/** Where standard I/O of the debugged program goes. */
+export type NikDapConsole = 'externalTerminal' | 'internalConsole';
+
+/** Default console mode in VS Code so interactive terminal apps get a real window out of the box. */
+export const DefaultDapConsole: NikDapConsole = 'externalTerminal';
+
 export interface DapLaunchConfigInput {
   readonly type?: unknown;
   readonly request?: unknown;
@@ -25,6 +31,7 @@ export interface DapLaunchConfigInput {
   readonly stopOnEntry?: unknown;
   readonly buildBeforeLaunch?: unknown;
   readonly preLaunchTask?: unknown;
+  readonly console?: unknown;
 }
 
 export interface NormalizedNikLaunch {
@@ -38,12 +45,14 @@ export interface NormalizedNikLaunch {
   readonly noDebug: boolean;
   readonly stopOnEntry: boolean;
   readonly buildBeforeLaunch: boolean;
+  readonly console: NikDapConsole;
 }
 
 export interface DapLaunchContext {
   readonly workspaceDir?: string;
   readonly project?: Project;
   readonly activeProfile: string;
+  readonly defaultConsole?: unknown;
 }
 
 export interface DapAdapterArgsOptions {
@@ -162,12 +171,23 @@ export function profileLaunchConfigs(
   return configs;
 }
 
+function parseConsoleMode(raw: unknown): NikDapConsole | undefined {
+  const value = trimmedString(raw);
+  if (value === 'externalTerminal' || value === 'internalConsole') {
+    return value;
+  }
+  return undefined;
+}
+
 /** Why `nik dap` cannot run a configuration, or undefined when it can. */
 export function launchConfigProblem(raw: DapLaunchConfigInput): string | undefined {
-  if (raw.request === undefined || raw.request === 'launch') {
-    return undefined;
+  if (raw.request !== undefined && raw.request !== 'launch') {
+    return `nik dap starts programs ("request": "launch"); "${String(raw.request)}" is not supported.`;
   }
-  return `nik dap starts programs ("request": "launch"); "${String(raw.request)}" is not supported.`;
+  if (raw.console !== undefined && trimmedString(raw.console) !== undefined && parseConsoleMode(raw.console) === undefined) {
+    return `Unsupported "console" mode "${String(raw.console)}": expected "externalTerminal" or "internalConsole".`;
+  }
+  return undefined;
 }
 
 /** Resolves defaults, relative paths, and pre-launch build policy for a `nik` launch configuration. */
@@ -207,6 +227,7 @@ export function normalizeNikLaunchConfig(
     typeof raw.buildBeforeLaunch === 'boolean'
       ? raw.buildBeforeLaunch
       : program === undefined && trimmedString(raw.preLaunchTask) === undefined;
+  const consoleMode = parseConsoleMode(raw.console) ?? parseConsoleMode(context.defaultConsole) ?? DefaultDapConsole;
 
   return {
     name,
@@ -218,7 +239,8 @@ export function normalizeNikLaunchConfig(
     env,
     noDebug,
     stopOnEntry,
-    buildBeforeLaunch
+    buildBeforeLaunch,
+    console: consoleMode
   };
 }
 
@@ -250,7 +272,8 @@ export function finalNikLaunch(
     args: normalized.args,
     env: normalized.env,
     stopOnEntry: normalized.stopOnEntry,
-    noDebug: normalized.noDebug
+    noDebug: normalized.noDebug,
+    console: normalized.console
   };
 }
 

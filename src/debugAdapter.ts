@@ -102,10 +102,12 @@ export class NikDebugConfigurationProvider implements vscode.DebugConfigurationP
     const folderPath = folder?.uri.fsPath;
     const workspaceDir = folderPath ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     const project = this.projectFor(folderPath);
+    const defaultConsole = vscode.workspace.getConfiguration('nikrun').get<string>('dap.console');
     const normalized = normalizeNikLaunchConfig(config, {
       workspaceDir,
       project,
-      activeProfile: getActiveProfile()
+      activeProfile: getActiveProfile(),
+      defaultConsole
     });
 
     let build: NikBuildResult | undefined;

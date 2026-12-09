@@ -108,6 +108,7 @@ describe('testDebugConfiguration', () => {
         profile: 'debug',
         manifest: '/p/nik.yaml',
         buildBeforeLaunch: false,
+        console: 'internalConsole',
         [TestRunKey]: 'run-1'
       }
     );

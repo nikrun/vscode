@@ -269,6 +269,15 @@
                 "type": "boolean",
                 "default": true,
                 "description": "Run `nik build` automatically before starting the debug session. Defaults to `true` unless `program` or a `preLaunchTask` is set; without a build, `nik dap` takes the program from `nik.yaml`."
+              },
+              "console": {
+                "type": "string",
+                "enum": [
+                  "externalTerminal",
+                  "internalConsole"
+                ],
+                "default": "externalTerminal",
+                "description": "Where to launch the debugged program: in its own terminal window (`externalTerminal`, required for interactive terminal apps) or captured in the VS Code Debug Console (`internalConsole`)."
               }
             }
           }
@@ -415,6 +424,15 @@
           "default": "",
           "scope": "machine-overridable",
           "description": "Optional file path passed to `nik dap --log-file` for Debug Adapter Protocol and debugger trace logging."
+        },
+        "nikrun.dap.console": {
+          "type": "string",
+          "enum": [
+            "externalTerminal",
+            "internalConsole"
+          ],
+          "default": "externalTerminal",
+          "description": "Default console mode when launching a Free Pascal program with `nik dap` (overridden by `console` in `launch.json`; Debug Tests always use `internalConsole`)."
         },
         "nikrun.lsp.checkProjectOnSave": {
           "type": "boolean",
