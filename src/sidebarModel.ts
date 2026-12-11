@@ -25,7 +25,6 @@ import { Project, projectLocation, projectName } from './projectRoot';
 import {
   crossToolsUninstallArgs,
   formatShortCommit,
-  sdkInstallArgs,
   sdkUninstallArgs,
   sdkUpdateArgs,
   sysrootUninstallArgs,
@@ -657,7 +656,7 @@ export function buildSdksTree(input: SdksTreeInput): SidebarNode[] {
       command: {
         command: 'nikrun.installSdk',
         title: 'Install SDK',
-        arguments: sdkInstallArgs(resolved.fpcVersion, cross ? resolved.targetTriplet : undefined).slice(1)
+        arguments: cross ? [resolved.fpcVersion, resolved.targetTriplet] : [resolved.fpcVersion]
       }
     });
   }

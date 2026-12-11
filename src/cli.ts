@@ -14,6 +14,11 @@ import {
   RecursiveManifestEntry
 } from './manifestInfo';
 import { parseNikJson } from './nikJson';
+import {
+  parseProgressStreamLine,
+  ProgressStreamEvent,
+  splitNdjsonBuffer
+} from './progressStream';
 import { HostTarget, RemoteSdkEntry, sdkHostTarget } from './sdkSelection';
 
 export interface PlatformTriplet {
@@ -488,6 +493,84 @@ export function spawnNikTestStream(
       flushLine(buffer);
       sub?.dispose();
       resolve(code);
+    });
+  });
+}
+
+export interface ProgressStreamRunResult {
+  readonly exitCode: number | null;
+  readonly stderr: string;
+  readonly runError: Error | null;
+  readonly cancelled: boolean;
+}
+
+/**
+ * Spawns `nik <subArgs> --json-stream` and forwards parsed NDJSON progress events to `onEvent`.
+ * Cancelling `token` terminates the child process cleanly.
+ */
+export function spawnNikProgressStream(
+  nikExe: string,
+  subArgs: string[],
+  cwd: string | undefined,
+  onEvent: (event: ProgressStreamEvent) => void,
+  token?: vscode.CancellationToken,
+  onStderr?: (text: string) => void
+): Promise<ProgressStreamRunResult> {
+  const args = buildGlobalNikArgs([...subArgs, '--json-stream']);
+  return new Promise<ProgressStreamRunResult>((resolve) => {
+    const child = cp.spawn(nikExe, args, { cwd, windowsHide: true });
+    let buffer = '';
+    let stderr = '';
+    let runError: Error | null = null;
+    let cancelled = Boolean(token?.isCancellationRequested);
+    let settled = false;
+
+    const emitLine = (line: string): void => {
+      const parsed = parseProgressStreamLine(line);
+      if (parsed) {
+        onEvent(parsed);
+      }
+    };
+
+    const finish = (exitCode: number | null): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      sub?.dispose();
+      resolve({ exitCode, stderr, runError, cancelled });
+    };
+
+    if (cancelled) {
+      child.kill();
+    }
+
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => {
+      const split = splitNdjsonBuffer(buffer + chunk);
+      buffer = split.rest;
+      for (const line of split.lines) {
+        emitLine(line);
+      }
+    });
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk: string) => {
+      stderr += chunk;
+      onStderr?.(chunk);
+    });
+
+    const sub = token?.onCancellationRequested(() => {
+      cancelled = true;
+      child.kill();
+    });
+
+    child.on('error', (err) => {
+      runError = err;
+      finish(null);
+    });
+    child.on('close', (code) => {
+      emitLine(buffer);
+      finish(code);
     });
   });
 }

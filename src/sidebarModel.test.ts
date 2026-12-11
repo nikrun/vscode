@@ -531,7 +531,7 @@ describe('buildSdksTree', () => {
 
     assert.equal(nodes[0].id, 'sdks:missing-required');
     assert.equal(nodes[0].contextValue, 'nikrun.sdk.missing');
-    assert.deepEqual(nodes[0].command?.arguments, ['3.3.1', '--target', 'x86_64-linux']);
+    assert.deepEqual(nodes[0].command?.arguments, ['3.3.1', 'x86_64-linux']);
 
     // Sorted: 3.3.1 aarch64-win64, 3.3.1 x86_64-linux, 3.2.2 x86_64-win64
     assert.equal(nodes[1].label, 'FPC 3.3.1');

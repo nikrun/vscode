@@ -1,7 +1,6 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import {
-  buildGlobalNikArgs,
   execNikJson,
   getActiveProfile,
   invalidateNikExecutable,
@@ -24,6 +23,7 @@ import { InactiveRegionsController } from './inactiveRegionsController';
 import { settingsImpact } from './lspSettings';
 import { nikLacksManifestCommand, nikTooOldMessage } from './manifestInfo';
 import { errorMessage } from './nikJson';
+import { runNikProgressOperation } from './operationRunner';
 import { folderName, ManifestFileNames, ManifestGlob, Project, projectName } from './projectRoot';
 import { ProjectTracker } from './projectTracker';
 import { hostTriplets, sdkInstallArgs, SdkPickItem, sdkPickItem } from './sdkSelection';
@@ -32,9 +32,6 @@ import { NikSidebarController } from './sidebarViews';
 import { NikStatusBar } from './statusBar';
 import { NikTaskProvider } from './taskProvider';
 import { NikTestController } from './testController';
-
-const NIK_SDK_TASK_TYPE = 'nik-sdk';
-const NIK_PKG_TASK_TYPE = 'nik-pkg';
 
 let projectTracker: ProjectTracker | undefined;
 let lspManager: NikLspManager | undefined;
@@ -69,31 +66,31 @@ async function promptMissingCli(): Promise<void> {
   }
 }
 
-async function executeSdkTask(nikExe: string, sdkArgs: string[], label: string): Promise<void> {
-  const execution = new vscode.ProcessExecution(
-    nikExe,
-    buildGlobalNikArgs(['sdk', ...sdkArgs], false)
-  );
-  const task = new vscode.Task(
-    { type: NIK_SDK_TASK_TYPE, args: sdkArgs },
-    vscode.TaskScope.Workspace,
-    label,
-    'nik',
-    execution,
-    []
-  );
-  task.presentationOptions = {
-    reveal: vscode.TaskRevealKind.Always,
-    panel: vscode.TaskPanelKind.Shared,
-    clear: true
-  };
-  await vscode.tasks.executeTask(task);
+async function refreshAfterSdkChange(): Promise<void> {
+  sidebar?.refresh('all');
+  await statusBar?.refresh();
+  await restartOrStartLsp();
+}
+
+async function refreshAfterPkgChange(): Promise<void> {
+  sidebar?.refresh('dependencies');
+  await restartOrStartLsp();
 }
 
 async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string, target?: string): Promise<void> {
   if (preselectedVersion && preselectedVersion.trim().length > 0) {
     const ver = preselectedVersion.trim();
-    await executeSdkTask(nikExe, sdkInstallArgs(ver, target), target ? `sdk install ${ver} (${target})` : `sdk install ${ver}`);
+    await runNikProgressOperation({
+      nikExe,
+      subArgs: ['sdk', ...sdkInstallArgs(ver, target)],
+      title: target
+        ? `Nikrun: Installing Free Pascal ${ver} SDK (${target})`
+        : `Nikrun: Installing Free Pascal ${ver} SDK`,
+      commandKind: 'sdk-install',
+      log: (line) => lspManager?.log(line),
+      showOutput: () => lspManager?.showOutput(),
+      onSuccess: refreshAfterSdkChange
+    });
     return;
   }
 
@@ -127,11 +124,18 @@ async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string,
       return;
     }
 
-    await executeSdkTask(
+    await runNikProgressOperation({
       nikExe,
-      [picked.subcommand, picked.version],
-      `sdk ${picked.subcommand} ${picked.version}`
-    );
+      subArgs: ['sdk', picked.subcommand, picked.version],
+      title:
+        picked.subcommand === 'update'
+          ? `Nikrun: Updating Free Pascal ${picked.version} SDK`
+          : `Nikrun: Installing Free Pascal ${picked.version} SDK`,
+      commandKind: picked.subcommand === 'update' ? 'sdk-update' : 'sdk-install',
+      log: (line) => lspManager?.log(line),
+      showOutput: () => lspManager?.showOutput(),
+      onSuccess: refreshAfterSdkChange
+    });
   } catch (err) {
     void vscode.window.showErrorMessage(`Nikrun: Failed to query remote SDK index: ${errorMessage(err)}`);
   }
@@ -152,29 +156,15 @@ async function runUpdateInstalledSdks(): Promise<void> {
     await promptMissingCli();
     return;
   }
-  await executeSdkTask(nikExe, ['update'], 'sdk update');
-}
-
-async function executePkgTask(nikExe: string, pkgArgs: string[], label: string, cwd: string): Promise<void> {
-  const execution = new vscode.ProcessExecution(
+  await runNikProgressOperation({
     nikExe,
-    buildGlobalNikArgs(['pkg', ...pkgArgs], false),
-    { cwd }
-  );
-  const task = new vscode.Task(
-    { type: NIK_PKG_TASK_TYPE, args: pkgArgs },
-    vscode.TaskScope.Workspace,
-    label,
-    'nik',
-    execution,
-    []
-  );
-  task.presentationOptions = {
-    reveal: vscode.TaskRevealKind.Always,
-    panel: vscode.TaskPanelKind.Shared,
-    clear: true
-  };
-  await vscode.tasks.executeTask(task);
+    subArgs: ['sdk', 'update'],
+    title: 'Nikrun: Updating installed Free Pascal SDKs',
+    commandKind: 'sdk-update',
+    log: (line) => lspManager?.log(line),
+    showOutput: () => lspManager?.showOutput(),
+    onSuccess: refreshAfterSdkChange
+  });
 }
 
 function asSidebarNode(arg: unknown): SidebarNode | undefined {
@@ -219,7 +209,16 @@ async function runFetchPackages(): Promise<void> {
     void vscode.window.showInformationMessage('Nikrun: No nik.yaml found in the workspace.');
     return;
   }
-  await executePkgTask(nikExe, ['fetch'], 'pkg fetch', project.dir);
+  await runNikProgressOperation({
+    nikExe,
+    subArgs: ['pkg', 'fetch'],
+    title: 'Nikrun: Fetching packages',
+    commandKind: 'pkg-fetch',
+    cwd: project.dir,
+    log: (line) => lspManager?.log(line),
+    showOutput: () => lspManager?.showOutput(),
+    onSuccess: refreshAfterPkgChange
+  });
 }
 
 async function runUpdatePackages(): Promise<void> {
@@ -233,7 +232,16 @@ async function runUpdatePackages(): Promise<void> {
     void vscode.window.showInformationMessage('Nikrun: No nik.yaml found in the workspace.');
     return;
   }
-  await executePkgTask(nikExe, ['update'], 'pkg update', project.dir);
+  await runNikProgressOperation({
+    nikExe,
+    subArgs: ['pkg', 'update'],
+    title: 'Nikrun: Updating packages',
+    commandKind: 'pkg-update',
+    cwd: project.dir,
+    log: (line) => lspManager?.log(line),
+    showOutput: () => lspManager?.showOutput(),
+    onSuccess: refreshAfterPkgChange
+  });
 }
 
 async function runUpdateSinglePackage(arg?: unknown): Promise<void> {
@@ -250,7 +258,16 @@ async function runUpdateSinglePackage(arg?: unknown): Promise<void> {
   if (!project) {
     return;
   }
-  await executePkgTask(nikExe, ['update', pkg.name], `pkg update ${pkg.name}`, project.dir);
+  await runNikProgressOperation({
+    nikExe,
+    subArgs: ['pkg', 'update', pkg.name],
+    title: `Nikrun: Updating package ${pkg.name}`,
+    commandKind: 'pkg-update',
+    cwd: project.dir,
+    log: (line) => lspManager?.log(line),
+    showOutput: () => lspManager?.showOutput(),
+    onSuccess: refreshAfterPkgChange
+  });
 }
 
 async function openPackageDir(arg?: unknown): Promise<void> {
@@ -281,7 +298,8 @@ async function revealPathInOs(arg?: unknown): Promise<void> {
 }
 
 async function runUpdateSingleSdk(arg?: unknown): Promise<void> {
-  const spec = asSidebarNode(arg)?.updateSpec;
+  const node = asSidebarNode(arg);
+  const spec = node?.updateSpec;
   if (!spec) {
     return;
   }
@@ -290,7 +308,16 @@ async function runUpdateSingleSdk(arg?: unknown): Promise<void> {
     await promptMissingCli();
     return;
   }
-  await executeSdkTask(nikExe, [...spec.args], spec.label);
+  const sdkVer = node?.sdkItem?.fpc.version;
+  await runNikProgressOperation({
+    nikExe,
+    subArgs: ['sdk', ...spec.args],
+    title: sdkVer ? `Nikrun: Updating Free Pascal ${sdkVer} SDK` : `Nikrun: ${spec.label}`,
+    commandKind: 'sdk-update',
+    log: (line) => lspManager?.log(line),
+    showOutput: () => lspManager?.showOutput(),
+    onSuccess: refreshAfterSdkChange
+  });
 }
 
 async function runUninstallSdk(arg?: unknown): Promise<void> {
@@ -311,7 +338,28 @@ async function runUninstallSdk(arg?: unknown): Promise<void> {
   if (choice !== 'Uninstall') {
     return;
   }
-  await executeSdkTask(nikExe, [...spec.args], `sdk uninstall ${spec.label}`);
+  try {
+    await vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: `Nikrun: Uninstalling ${spec.label}...`
+      },
+      () => execNikJson<unknown>(nikExe, ['sdk', ...spec.args])
+    );
+    await refreshAfterSdkChange();
+    lspManager?.log(`[Nikrun] Uninstalled ${spec.label}.`);
+    void vscode.window.showInformationMessage(`Nikrun: Uninstalled ${spec.label}.`);
+  } catch (err) {
+    const reason = errorMessage(err);
+    lspManager?.log(`[Nikrun] Failed to uninstall ${spec.label}: ${reason}`);
+    const action = await vscode.window.showErrorMessage(
+      `Nikrun: Failed to uninstall ${spec.label}: ${reason}`,
+      'Show Output'
+    );
+    if (action === 'Show Output') {
+      lspManager?.showOutput();
+    }
+  }
 }
 
 async function initWorkspaceProject(): Promise<void> {
@@ -694,14 +742,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         return;
       }
       const taskType = e.execution.task.definition.type;
-      if (taskType === NIK_SDK_TASK_TYPE) {
-        sidebar?.refresh('all');
-        await statusBar?.refresh();
-        await restartOrStartLsp();
-      } else if (taskType === NIK_PKG_TASK_TYPE) {
-        sidebar?.refresh('dependencies');
-        await restartOrStartLsp();
-      } else if (taskType === NikTaskProvider.NikTaskType) {
+      if (taskType === NikTaskProvider.NikTaskType) {
         sidebar?.refresh('dependencies');
         sidebar?.refresh('sdks');
         if (statusBar?.isProjectSdkMissing) {
