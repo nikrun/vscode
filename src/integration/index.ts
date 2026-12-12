@@ -4,6 +4,7 @@
  * default build task for `**\/*.ts` files). Not part of the unit tests: they need VS Code and nik.
  */
 import * as assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
@@ -25,6 +26,43 @@ async function waitFor<T>(what: string, probe: () => T | undefined | Promise<T |
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
 }
+
+/** Process id of the `nik lsp` that this Extension Host started, if one runs. */
+function lspPid(): number | undefined {
+  const lines =
+    process.platform === 'win32'
+      ? execFileSync(
+          'powershell.exe',
+          [
+            '-NoProfile',
+            '-Command',
+            `Get-CimInstance Win32_Process -Filter 'ParentProcessId=${process.pid}' | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }`
+          ],
+          { encoding: 'utf8' }
+        ).split(/\r?\n/)
+      : execFileSync('ps', ['-A', '-o', 'pid=,ppid=,args='], { encoding: 'utf8' })
+          .split('\n')
+          .map((line) => line.trim().split(/\s+/))
+          .filter((fields) => Number(fields[1]) === process.pid)
+          .map((fields) => [fields[0], ...fields.slice(2)].join(' '));
+  for (const line of lines) {
+    const match = /^(\d+) (.*)$/.exec(line.trim());
+    if (match && /\bnik(\.exe)?\b.*\slsp(\s|$)/i.test(match[2])) {
+      return Number(match[1]);
+    }
+  }
+  return undefined;
+}
+
+/** The `nik lsp` process that replaced `previous`. */
+function nextLsp(what: string, previous: number): Promise<number> {
+  return waitFor(what, () => {
+    const pid = lspPid();
+    return pid !== undefined && pid !== previous ? pid : undefined;
+  });
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** `promise`, or a failure naming `what` after the timeout. */
 function within<T>(what: string, promise: Promise<T>): Promise<T> {
@@ -274,6 +312,43 @@ const checks: [string, () => Promise<void>][] = [
         return found.some((diagnostic) => /Undefined1/i.test(diagnostic.message)) ? found : undefined;
       });
       assert.ok(diagnostics.some((diagnostic) => diagnostic.severity === vscode.DiagnosticSeverity.Error));
+    }
+  ],
+  [
+    'restarts nik lsp for settings that change how it starts, and only for those',
+    async () => {
+      const settings = vscode.workspace.getConfiguration('nikrun');
+      const first = await waitFor('nik lsp', lspPid);
+      await settings.update('trace.server', 'messages', vscode.ConfigurationTarget.Workspace);
+      try {
+        await sleep(3000);
+        assert.equal(lspPid(), first, 'nikrun.trace.server keeps the running nik lsp');
+      } finally {
+        await settings.update('trace.server', undefined, vscode.ConfigurationTarget.Workspace);
+      }
+      await settings.update('lsp.checkProjectOnSave', false, vscode.ConfigurationTarget.Workspace);
+      let second: number;
+      try {
+        second = await nextLsp('nik lsp after nikrun.lsp.checkProjectOnSave', first);
+      } finally {
+        await settings.update('lsp.checkProjectOnSave', undefined, vscode.ConfigurationTarget.Workspace);
+      }
+      await nextLsp('nik lsp after resetting nikrun.lsp.checkProjectOnSave', second);
+    }
+  ],
+  [
+    'restarts nik lsp after a crash and gives up after five crashes in a row',
+    async () => {
+      let pid = await waitFor('nik lsp', lspPid);
+      for (let crash = 1; crash <= 4; crash++) {
+        process.kill(pid);
+        pid = await nextLsp(`nik lsp after crash ${crash}`, pid);
+      }
+      process.kill(pid);
+      await sleep(5000);
+      assert.equal(lspPid(), undefined, 'no nik lsp after the fifth crash');
+      await vscode.commands.executeCommand('nikrun.restartLanguageServer');
+      await waitFor('nik lsp after nikrun.restartLanguageServer', lspPid);
     }
   ]
 ];
