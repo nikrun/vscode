@@ -8,7 +8,10 @@
  * Folders of the opened workspace are never searched: an opened repository must not be able to
  * make the extension run a `nik` binary it ships.
  */
-import { posix, win32, type PlatformPath } from 'path';
+import { posix, win32 } from 'path';
+
+/** The path functions of one platform (`path.posix` or `path.win32`). */
+type PlatformPath = typeof posix;
 
 export interface NikLookup {
   /** `process.platform` of the extension host. */

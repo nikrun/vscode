@@ -17,7 +17,10 @@
  * `nik.yml` in each directory), so the project directory is the working directory for `nik`.
  * Paths compare case-insensitively on Windows.
  */
-import { posix, win32, type PlatformPath } from 'path';
+import { posix, win32 } from 'path';
+
+/** The path functions of one platform (`path.posix` or `path.win32`). */
+type PlatformPath = typeof posix;
 
 /** The manifest names `nik` looks for in a directory, in its order of preference. */
 export const ManifestFileNames: readonly string[] = ['nik.yaml', 'nik.yml'];

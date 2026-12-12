@@ -141,6 +141,17 @@ assert.deepStrictEqual(
 );
 console.log('[PASS] Verified Ctrl+Shift+B leaves the default build task to the user');
 
+// One Node.js line for local work and CI: .nvmrc names the major version, the build action reads it,
+// and the Node.js typings follow it. The extension itself runs in the Node.js of the VS Code extension host.
+const nodeMajor = fs.readFileSync(path.join(rootDir, '.nvmrc'), 'utf8').trim();
+assert.match(nodeMajor, /^\d+$/, '.nvmrc must hold a major version only');
+const buildAction = fs.readFileSync(path.join(rootDir, '.github', 'actions', 'build', 'action.yml'), 'utf8');
+assert.match(buildAction, /node-version-file: \$\{\{ inputs\.working-directory \}\}\/\.nvmrc/, 'the build action must take Node.js from .nvmrc');
+assert.doesNotMatch(buildAction, /node-version:/, 'the build action must not pin its own Node.js version');
+assert.strictEqual(pkg.devDependencies?.['@types/node']?.replace(/^\^/, '').split('.')[0], nodeMajor,
+  '@types/node must follow the Node.js major version in .nvmrc');
+console.log(`[PASS] Verified Node.js ${nodeMajor} in .nvmrc, the build action and @types/node`);
+
 // Settings that name a program or file the extension runs or writes must not come from an
 // untrusted workspace: they are machine-overridable, the extension does not run in Restricted Mode,
 // and they stay restricted should the extension ever support Restricted Mode in a limited way.
