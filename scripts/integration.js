@@ -110,14 +110,24 @@ async function main() {
     )
   );
 
-  try {
-    await runTests({
+  // A multi-root workspace: two folders with a project each
+  const multi = path.join(base, 'multi');
+  for (const name of ['first', 'second']) {
+    write(path.join(multi, name, 'nik.yaml'), manifest(name));
+    write(path.join(multi, name, 'src', `${name}.pas`), program(name));
+  }
+  write(path.join(multi, 'second', 'src', 'broken.pas'), 'unit broken;\ninterface\nimplementation\nbegin\n  Undefined2 := 1;\nend.\n');
+  const multiFile = path.join(multi, 'multi.code-workspace');
+  write(multiFile, JSON.stringify({ folders: [{ path: 'first' }, { path: 'second' }] }, null, 2));
+
+  const run = (opened, env) =>
+    runTests({
       vscodeExecutablePath: process.env.NIKRUN_VSCODE_EXE || undefined,
       extensionDevelopmentPath: root,
       extensionTestsPath: path.join(root, 'out', 'integration', 'index.js'),
-      extensionTestsEnv: { NIKRUN_IT_WORKSPACE: workspace },
+      extensionTestsEnv: env,
       launchArgs: [
-        workspace,
+        opened,
         `--user-data-dir=${userData}`,
         `--extensions-dir=${path.join(base, 'extensions')}`,
         '--disable-workspace-trust',
@@ -125,6 +135,10 @@ async function main() {
         '--skip-release-notes'
       ]
     });
+
+  try {
+    await run(workspace, { NIKRUN_IT_WORKSPACE: workspace, NIKRUN_IT_LAYOUT: 'single' });
+    await run(multiFile, { NIKRUN_IT_WORKSPACE: multi, NIKRUN_IT_LAYOUT: 'multi-root' });
   } finally {
     fs.rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
   }

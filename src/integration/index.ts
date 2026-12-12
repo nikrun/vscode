@@ -402,11 +402,59 @@ const checks: [string, () => Promise<void>][] = [
   ]
 ];
 
-/** Entry point for @vscode/test-electron: runs every check and fails when one failed. */
+/** Checks for the multi-root workspace `multi.code-workspace`: folders `first` and `second`, a project each. */
+const multiRootChecks: [string, () => Promise<void>][] = [
+  [
+    'activates in a multi-root workspace and sees both folders',
+    async () => {
+      const extension = vscode.extensions.getExtension('nikrun.vscode');
+      assert.ok(extension, 'the extension is installed');
+      await extension.activate();
+      assert.equal(extension.isActive, true);
+      assert.deepEqual(
+        vscode.workspace.workspaceFolders?.map((folder) => folder.name),
+        ['first', 'second']
+      );
+    }
+  ],
+  [
+    'provides the nik tasks of each folder, scoped to that folder',
+    async () => {
+      const folders = vscode.workspace.workspaceFolders ?? [];
+      const builds = await waitFor('a build task in each folder', async () => {
+        const found = (await nikTasks()).filter((task) => task.group?.id === vscode.TaskGroup.Build.id);
+        return folders.every((folder) => found.some((task) => task.scope === folder)) ? found : undefined;
+      });
+      for (const folder of folders) {
+        const own = builds.filter((task) => (task.scope as vscode.WorkspaceFolder | undefined)?.name === folder.name);
+        assert.ok(own.length > 0, `a build task for ${folder.name}`);
+        assert.ok(own.every((task) => task.definition.manifest === '.'), `${folder.name}: manifest relative to its folder`);
+      }
+    }
+  ],
+  [
+    'shows the compiler diagnostics of nik lsp for a file of the second folder',
+    async () => {
+      const editor = await open('second/src/broken.pas');
+      await waitFor('diagnostics of broken.pas', () => {
+        const found = vscode.languages.getDiagnostics(editor.document.uri);
+        return found.some((diagnostic) => /Undefined2/i.test(diagnostic.message)) ? found : undefined;
+      });
+      const lsp = await waitFor('nik lsp', lspProcess);
+      assert.match(lsp.commandLine.replace(/\\/g, '/'), /second\/nik\.yaml/i);
+    }
+  ]
+];
+
+/** Entry point for @vscode/test-electron: runs the checks of the opened layout and fails when one failed. */
 export async function run(): Promise<void> {
   assert.ok(workspace.length > 0, 'NIKRUN_IT_WORKSPACE names the generated workspace');
+  const layout = process.env.NIKRUN_IT_LAYOUT ?? 'single';
+  assert.ok(layout === 'single' || layout === 'multi-root', `NIKRUN_IT_LAYOUT is single or multi-root, not ${layout}`);
+  const selected = layout === 'multi-root' ? multiRootChecks : checks;
+  console.log(`Extension Host checks for the ${layout} workspace`);
   const failures: string[] = [];
-  for (const [name, check] of checks) {
+  for (const [name, check] of selected) {
     const started = Date.now();
     try {
       await check();
@@ -416,7 +464,7 @@ export async function run(): Promise<void> {
       console.log(`  FAIL ${name}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  console.log(`${checks.length - failures.length} of ${checks.length} Extension Host checks passed`);
+  console.log(`${selected.length - failures.length} of ${selected.length} Extension Host checks passed`);
   if (failures.length > 0) {
     throw new Error(`${failures.length} Extension Host check(s) failed: ${failures.join('; ')}`);
   }
