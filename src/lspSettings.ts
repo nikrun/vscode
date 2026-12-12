@@ -1,4 +1,5 @@
 import { InactiveRegionsSettings } from './inactiveRegions';
+import { InlayHintsSettings } from './inlayHints';
 
 /**
  * Id of the `nik lsp` language client. vscode-languageclient reads the trace level from the
@@ -32,6 +33,8 @@ export interface SettingsImpact {
   readonly server: boolean;
   /** Inactive region decorations must be refreshed. */
   readonly inactiveRegions: boolean;
+  /** Inlay hints configuration must be sent to `nik lsp`. */
+  readonly inlayHints: boolean;
 }
 
 /**
@@ -44,6 +47,7 @@ export function settingsImpact(affects: (section: string) => boolean): SettingsI
     binary: BinarySettings.some(affects),
     toolchain: ToolchainSettings.some(affects),
     server: ServerSettings.some(affects),
-    inactiveRegions: InactiveRegionsSettings.some(affects)
+    inactiveRegions: InactiveRegionsSettings.some(affects),
+    inlayHints: InlayHintsSettings.some(affects)
   };
 }

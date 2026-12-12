@@ -733,6 +733,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       if (impact.inactiveRegions) {
         inactiveRegions?.refreshSettings();
       }
+      if (impact.inlayHints && !impact.server) {
+        lspManager?.notifyInlayHintsChanged();
+      }
       if (impact.server) {
         await restartOrStartLsp();
       }

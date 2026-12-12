@@ -16,6 +16,7 @@ import {
 } from './cli';
 import { CrashRestarts } from './crashRestarts';
 import { InactiveRegionsNotification } from './inactiveRegions';
+import { InlayHintOptions, normalizeInlayHintOptions } from './inlayHints';
 import { LspClientId } from './lspSettings';
 import { nikLspArgs } from './nikArgs';
 import { Project } from './projectRoot';
@@ -49,6 +50,32 @@ export class NikLspManager implements vscode.Disposable {
 
   public showOutput(): void {
     this.outputChannel.show(true);
+  }
+
+  private readInlayHintOptions(): InlayHintOptions {
+    const cfg = vscode.workspace.getConfiguration('nikrun');
+    return normalizeInlayHintOptions({
+      parameterNames: cfg.get<unknown>('inlayHints.parameterNames'),
+      parameterPassMode: cfg.get<unknown>('inlayHints.parameterPassMode'),
+      blockEndings: cfg.get<unknown>('inlayHints.blockEndings'),
+      blockEndingMinLines: cfg.get<unknown>('inlayHints.blockEndingMinLines'),
+      enumValues: cfg.get<unknown>('inlayHints.enumValues'),
+      constTypes: cfg.get<unknown>('inlayHints.constTypes'),
+      manifestHints: cfg.get<unknown>('inlayHints.manifestHints')
+    });
+  }
+
+  public notifyInlayHintsChanged(): void {
+    if (!this.client || this.client.state !== State.Running) {
+      return;
+    }
+    void this.client.sendNotification('workspace/didChangeConfiguration', {
+      settings: {
+        nikrun: {
+          inlayHints: this.readInlayHintOptions()
+        }
+      }
+    });
   }
 
   /** Writes a line to the Nikrun output channel (also used outside the language server). */
@@ -158,6 +185,9 @@ export class NikLspManager implements vscode.Disposable {
         { scheme: 'file', pattern: '**/nik.yaml' },
         { scheme: 'file', pattern: '**/nik.yml' }
       ],
+      initializationOptions: {
+        inlayHints: this.readInlayHintOptions()
+      },
       outputChannel: this.outputChannel,
       synchronize: {
         fileEvents: this.syncWatcher

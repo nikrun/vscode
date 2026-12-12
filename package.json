@@ -722,6 +722,47 @@
           "maximum": 1,
           "description": "Opacity applied to inactive conditional compilation blocks when `nikrun.inactiveRegions.enabled` is true."
         },
+        "nikrun.inlayHints.parameterNames": {
+          "type": "string",
+          "enum": [
+            "none",
+            "literals",
+            "all"
+          ],
+          "default": "literals",
+          "description": "Show parameter name inlay hints at Free Pascal call sites (`none`, `literals`, or `all`)."
+        },
+        "nikrun.inlayHints.parameterPassMode": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show `var`, `out`, and `constref` pass-mode inlay hints at Free Pascal call sites."
+        },
+        "nikrun.inlayHints.blockEndings": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show closing inlay hints after `{$ENDIF}` directives and long procedure, method, control-flow (`if`, `while`, `for`, `case`, `try`, `with`), and `class`/`record` `end;` blocks."
+        },
+        "nikrun.inlayHints.blockEndingMinLines": {
+          "type": "number",
+          "default": 15,
+          "minimum": 1,
+          "description": "Minimum line span of a procedure, method, control-flow, or type block before an `end;` inlay hint is shown (set to `1` to show hints on all blocks)."
+        },
+        "nikrun.inlayHints.enumValues": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show inferred ordinal value inlay hints on enumeration members."
+        },
+        "nikrun.inlayHints.constTypes": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show inferred literal type inlay hints on untyped `const` declarations."
+        },
+        "nikrun.inlayHints.manifestHints": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show SDK install status, `nik.lock` version, and local path inlay hints in `nik.yaml`."
+        },
         "nikrun.trace.server": {
           "type": "string",
           "enum": [

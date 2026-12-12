@@ -1,5 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { InlayHintsSettings } from './inlayHints';
 import { LspClientId, settingsImpact, TraceServerSetting } from './lspSettings';
 
 /** Mimics `ConfigurationChangeEvent.affectsConfiguration` for a change of `changed`. */
@@ -19,7 +20,8 @@ describe('lspSettings', () => {
         binary: true,
         toolchain: true,
         server: true,
-        inactiveRegions: false
+        inactiveRegions: false,
+        inlayHints: false
       });
     });
   }
@@ -29,7 +31,8 @@ describe('lspSettings', () => {
       binary: false,
       toolchain: true,
       server: true,
-      inactiveRegions: false
+      inactiveRegions: false,
+      inlayHints: false
     });
   });
 
@@ -39,7 +42,8 @@ describe('lspSettings', () => {
         binary: false,
         toolchain: false,
         server: true,
-        inactiveRegions: false
+        inactiveRegions: false,
+        inlayHints: false
       });
     });
   }
@@ -50,7 +54,20 @@ describe('lspSettings', () => {
         binary: false,
         toolchain: false,
         server: false,
-        inactiveRegions: true
+        inactiveRegions: true,
+        inlayHints: false
+      });
+    });
+  }
+
+  for (const key of InlayHintsSettings) {
+    it(`syncs only inlay hints for ${key}`, () => {
+      assert.deepEqual(settingsImpact(changeOf(key)), {
+        binary: false,
+        toolchain: false,
+        server: false,
+        inactiveRegions: false,
+        inlayHints: true
       });
     });
   }
@@ -61,7 +78,8 @@ describe('lspSettings', () => {
         binary: false,
         toolchain: false,
         server: false,
-        inactiveRegions: false
+        inactiveRegions: false,
+        inlayHints: false
       });
     });
   }
