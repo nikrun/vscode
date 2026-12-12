@@ -197,7 +197,7 @@ const checks: [string, () => Promise<void>][] = [
       vscode.debug.addBreakpoints([breakpoint]);
       const seen = watchNikSession();
       try {
-        assert.ok(await vscode.debug.startDebugging(folder, { type: 'nik', request: 'launch', name: 'it debug' }));
+        assert.ok(await vscode.debug.startDebugging(folder, { type: 'nik', request: 'launch', name: 'it debug', console: 'internalConsole' }));
         const stopped = await within('the stop at the breakpoint', seen.event('stopped'));
         const session = await waitFor('the debug session', () => vscode.debug.activeDebugSession);
         const stack = await session.customRequest('stackTrace', { threadId: stopped.body?.threadId });
@@ -223,7 +223,7 @@ const checks: [string, () => Promise<void>][] = [
       const seen = watchNikSession();
       try {
         assert.ok(
-          await vscode.debug.startDebugging(folder, { type: 'nik', request: 'launch', name: 'it run' }, { noDebug: true })
+          await vscode.debug.startDebugging(folder, { type: 'nik', request: 'launch', name: 'it run', console: 'internalConsole' }, { noDebug: true })
         );
         const exited = await within('the end of the program', seen.event('exited'));
         assert.equal(exited.body?.exitCode, 0);
