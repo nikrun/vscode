@@ -225,6 +225,19 @@ assert.strictEqual(contributedSettings['nikrun.inactiveRegions.opacity']?.type, 
 assert.strictEqual(contributedSettings['nikrun.inactiveRegions.opacity']?.default, 0.5, 'nikrun.inactiveRegions.opacity must default to 0.5');
 console.log('[PASS] Verified language server settings');
 
+const semanticScopes = pkg.contributes?.semanticTokenScopes ?? [];
+const objectPascalSemanticScopes = semanticScopes.find((entry) => entry.language === 'objectpascal');
+assert.ok(
+  objectPascalSemanticScopes,
+  "package.json contributes.semanticTokenScopes must declare an 'objectpascal' entry"
+);
+assert.deepStrictEqual(
+  objectPascalSemanticScopes.scopes?.keyword,
+  ['keyword.other.declaration.pascal', 'keyword'],
+  "objectpascal semanticTokenScopes must map 'keyword' to ['keyword.other.declaration.pascal', 'keyword']"
+);
+console.log('[PASS] Verified objectpascal semanticTokenScopes keyword mapping');
+
 // `nik lsp` is the only source of nik.yaml diagnostics, hover and completion; a bundled JSON
 // schema would add a second, diverging set of diagnostics through the YAML extension.
 assert.ok(!('yamlValidation' in (pkg.contributes ?? {})), 'package.json must not contribute yamlValidation for nik.yaml');

@@ -101,6 +101,17 @@
         "path": "./syntaxes/objectpascal.tmLanguage.json"
       }
     ],
+    "semanticTokenScopes": [
+      {
+        "language": "objectpascal",
+        "scopes": {
+          "keyword": [
+            "keyword.other.declaration.pascal",
+            "keyword"
+          ]
+        }
+      }
+    ],
     "commands": [
       {
         "command": "nikrun.initProject",
