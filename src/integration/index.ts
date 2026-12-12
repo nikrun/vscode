@@ -27,8 +27,8 @@ async function waitFor<T>(what: string, probe: () => T | undefined | Promise<T |
   }
 }
 
-/** Process id of the `nik lsp` that this Extension Host started, if one runs. */
-function lspPid(): number | undefined {
+/** Process id and command line of the `nik lsp` that this Extension Host started, if one runs. */
+function lspProcess(): { pid: number; commandLine: string } | undefined {
   const lines =
     process.platform === 'win32'
       ? execFileSync(
@@ -48,10 +48,15 @@ function lspPid(): number | undefined {
   for (const line of lines) {
     const match = /^(\d+) (.*)$/.exec(line.trim());
     if (match && /\bnik(\.exe)?\b.*\slsp(\s|$)/i.test(match[2])) {
-      return Number(match[1]);
+      return { pid: Number(match[1]), commandLine: match[2] };
     }
   }
   return undefined;
+}
+
+/** Process id of the `nik lsp` that this Extension Host started, if one runs. */
+function lspPid(): number | undefined {
+  return lspProcess()?.pid;
 }
 
 /** The `nik lsp` process that replaced `previous`. */
@@ -63,6 +68,19 @@ function nextLsp(what: string, previous: number): Promise<number> {
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The `nik lsp` process once it has run unchanged for three seconds (restarts still pending have happened). */
+async function settledLsp(): Promise<number> {
+  let pid = await waitFor('nik lsp', lspPid);
+  for (;;) {
+    await sleep(3000);
+    const now = await waitFor('nik lsp', lspPid);
+    if (now === pid) {
+      return pid;
+    }
+    pid = now;
+  }
+}
 
 /** `promise`, or a failure naming `what` after the timeout. */
 function within<T>(what: string, promise: Promise<T>): Promise<T> {
@@ -318,7 +336,7 @@ const checks: [string, () => Promise<void>][] = [
     'restarts nik lsp for settings that change how it starts, and only for those',
     async () => {
       const settings = vscode.workspace.getConfiguration('nikrun');
-      const first = await waitFor('nik lsp', lspPid);
+      const first = await settledLsp();
       await settings.update('trace.server', 'messages', vscode.ConfigurationTarget.Workspace);
       try {
         await sleep(3000);
@@ -337,9 +355,40 @@ const checks: [string, () => Promise<void>][] = [
     }
   ],
   [
+    'starts nik from the bin folder of nikrun.nikrunHome when nikrun.cliPath is empty',
+    async () => {
+      const settings = vscode.workspace.getConfiguration('nikrun');
+      const cliPath = settings.get<string>('cliPath') ?? '';
+      assert.ok(cliPath.length > 0, 'the user settings name nik in nikrun.cliPath');
+      const home = path.join(path.dirname(workspace), 'other-nikrun-home');
+      const copy = path.join(home, 'bin', process.platform === 'win32' ? 'nik.exe' : 'nik');
+      fs.mkdirSync(path.dirname(copy), { recursive: true });
+      fs.copyFileSync(cliPath, copy);
+      fs.chmodSync(copy, 0o755);
+      const startedFrom = (folder: string) => (lsp: { commandLine: string } | undefined) =>
+        lsp !== undefined && lsp.commandLine.toLowerCase().includes(folder.toLowerCase());
+      await waitFor('nik lsp', lspPid);
+      await settings.update('nikrunHome', home, vscode.ConfigurationTarget.Workspace);
+      await settings.update('cliPath', '', vscode.ConfigurationTarget.Workspace);
+      try {
+        await waitFor('nik lsp from the bin folder of nikrun.nikrunHome', () => {
+          const lsp = lspProcess();
+          return startedFrom(path.dirname(copy))(lsp) ? lsp : undefined;
+        });
+      } finally {
+        await settings.update('cliPath', undefined, vscode.ConfigurationTarget.Workspace);
+        await settings.update('nikrunHome', undefined, vscode.ConfigurationTarget.Workspace);
+      }
+      await waitFor('nik lsp from nikrun.cliPath again', () => {
+        const lsp = lspProcess();
+        return lsp !== undefined && !startedFrom(home)(lsp) ? lsp : undefined;
+      });
+    }
+  ],
+  [
     'restarts nik lsp after a crash and gives up after five crashes in a row',
     async () => {
-      let pid = await waitFor('nik lsp', lspPid);
+      let pid = await settledLsp();
       for (let crash = 1; crash <= 4; crash++) {
         process.kill(pid);
         pid = await nextLsp(`nik lsp after crash ${crash}`, pid);
