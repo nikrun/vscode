@@ -9,6 +9,7 @@ import {
   ManifestGlob,
   Project,
   projectInFolder,
+  projectKey,
   projectLocation,
   projectName,
   ProjectSelection,
@@ -264,6 +265,11 @@ describe('project names', () => {
   it('adds the folder name in a multi-root workspace', () => {
     assert.equal(projectLocation(root, 2), 'repo');
     assert.equal(projectLocation(sub, 2), 'repo/example/hello');
+  });
+
+  it('computes normalized comparison keys matching platform rules', () => {
+    assert.equal(projectKey('C:\\Work\\Repo\\', 'win32'), 'c:\\work\\repo');
+    assert.equal(projectKey('/Work/Repo/', 'linux'), '/Work/Repo');
   });
 });
 

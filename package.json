@@ -112,6 +112,44 @@
         }
       }
     ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "nikrun",
+          "title": "Nikrun",
+          "icon": "images/activity-bar-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "nikrun": [
+        {
+          "id": "nikrun.projectsView",
+          "name": "Projects",
+          "when": "nikrun.hasManifest"
+        },
+        {
+          "id": "nikrun.dependenciesView",
+          "name": "Dependencies",
+          "when": "nikrun.hasManifest"
+        },
+        {
+          "id": "nikrun.sdksView",
+          "name": "SDKs",
+          "when": "nikrun.hasManifest"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "nikrun.dependenciesView",
+        "contents": "No dependencies declared in nik.yaml."
+      },
+      {
+        "view": "nikrun.sdksView",
+        "contents": "No Free Pascal SDK is installed in ~/.nikrun yet.\n[Install SDK](command:nikrun.installSdk)"
+      }
+    ],
     "commands": [
       {
         "command": "nikrun.initProject",
@@ -123,11 +161,13 @@
       },
       {
         "command": "nikrun.installSdk",
-        "title": "Nikrun: Install Free Pascal SDK (nik sdk install)"
+        "title": "Nikrun: Install Free Pascal SDK (nik sdk install)",
+        "icon": "$(cloud-download)"
       },
       {
         "command": "nikrun.updateSdks",
-        "title": "Nikrun: Update Installed SDKs (nik sdk update)"
+        "title": "Nikrun: Update Installed SDKs (nik sdk update)",
+        "icon": "$(sync)"
       },
       {
         "command": "nikrun.selectProfile",
@@ -139,7 +179,8 @@
       },
       {
         "command": "nikrun.buildProject",
-        "title": "Nikrun: Build Project (nik build)"
+        "title": "Nikrun: Build Project (nik build)",
+        "icon": "$(tools)"
       },
       {
         "command": "nikrun.cleanBuildProject",
@@ -163,11 +204,61 @@
       },
       {
         "command": "nikrun.openManifest",
-        "title": "Nikrun: Open nik.yaml"
+        "title": "Nikrun: Open nik.yaml",
+        "icon": "$(file-code)"
       },
       {
         "command": "nikrun.runBuildTask",
         "title": "Nikrun: Run Build Task"
+      },
+      {
+        "command": "nikrun.refreshSidebar",
+        "title": "Nikrun: Refresh Sidebar",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "nikrun.activateProject",
+        "title": "Nikrun: Activate Project",
+        "icon": "$(check)"
+      },
+      {
+        "command": "nikrun.setProfile",
+        "title": "Nikrun: Set Active Profile"
+      },
+      {
+        "command": "nikrun.fetchPackages",
+        "title": "Nikrun: Fetch Packages (nik pkg fetch)",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "nikrun.updatePackages",
+        "title": "Nikrun: Update Packages (nik pkg update)",
+        "icon": "$(arrow-circle-up)"
+      },
+      {
+        "command": "nikrun.updatePackage",
+        "title": "Nikrun: Update Package",
+        "icon": "$(arrow-circle-up)"
+      },
+      {
+        "command": "nikrun.openPackageDir",
+        "title": "Nikrun: Open Package",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "nikrun.uninstallSdk",
+        "title": "Nikrun: Uninstall SDK Component",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "nikrun.updateSingleSdk",
+        "title": "Nikrun: Update SDK",
+        "icon": "$(arrow-circle-up)"
+      },
+      {
+        "command": "nikrun.revealPath",
+        "title": "Nikrun: Reveal in File Explorer",
+        "icon": "$(folder-opened)"
       }
     ],
     "menus": {
@@ -205,8 +296,177 @@
           "when": "nikrun.hasManifest"
         },
         {
+          "command": "nikrun.fetchPackages",
+          "when": "nikrun.hasManifest"
+        },
+        {
+          "command": "nikrun.updatePackages",
+          "when": "nikrun.hasManifest"
+        },
+        {
+          "command": "nikrun.refreshSidebar",
+          "when": "nikrun.hasManifest"
+        },
+        {
           "command": "nikrun.runBuildTask",
           "when": "false"
+        },
+        {
+          "command": "nikrun.activateProject",
+          "when": "false"
+        },
+        {
+          "command": "nikrun.setProfile",
+          "when": "false"
+        },
+        {
+          "command": "nikrun.updatePackage",
+          "when": "false"
+        },
+        {
+          "command": "nikrun.openPackageDir",
+          "when": "false"
+        },
+        {
+          "command": "nikrun.uninstallSdk",
+          "when": "false"
+        },
+        {
+          "command": "nikrun.updateSingleSdk",
+          "when": "false"
+        },
+        {
+          "command": "nikrun.revealPath",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "nikrun.buildProject",
+          "when": "view == nikrun.projectsView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "nikrun.openManifest",
+          "when": "view == nikrun.projectsView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "nikrun.refreshSidebar",
+          "when": "view == nikrun.projectsView",
+          "group": "navigation@3"
+        },
+        {
+          "command": "nikrun.cleanBuildProject",
+          "when": "view == nikrun.projectsView",
+          "group": "1_actions"
+        },
+        {
+          "command": "nikrun.fetchPackages",
+          "when": "view == nikrun.dependenciesView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "nikrun.updatePackages",
+          "when": "view == nikrun.dependenciesView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "nikrun.refreshSidebar",
+          "when": "view == nikrun.dependenciesView",
+          "group": "navigation@3"
+        },
+        {
+          "command": "nikrun.installSdk",
+          "when": "view == nikrun.sdksView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "nikrun.updateSdks",
+          "when": "view == nikrun.sdksView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "nikrun.refreshSidebar",
+          "when": "view == nikrun.sdksView",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "nikrun.buildProject",
+          "when": "view == nikrun.projectsView && viewItem == nikrun.project.active",
+          "group": "inline@1"
+        },
+        {
+          "command": "nikrun.openManifest",
+          "when": "view == nikrun.projectsView && viewItem == nikrun.project.active",
+          "group": "inline@2"
+        },
+        {
+          "command": "nikrun.activateProject",
+          "when": "view == nikrun.projectsView && viewItem == nikrun.project",
+          "group": "inline@1"
+        },
+        {
+          "command": "nikrun.openManifest",
+          "when": "view == nikrun.projectsView && viewItem == nikrun.project",
+          "group": "inline@2"
+        },
+        {
+          "command": "nikrun.fetchPackages",
+          "when": "view == nikrun.dependenciesView && viewItem == nikrun.package.uncached",
+          "group": "inline@1"
+        },
+        {
+          "command": "nikrun.openPackageDir",
+          "when": "view == nikrun.dependenciesView && viewItem == nikrun.package.git",
+          "group": "inline@1"
+        },
+        {
+          "command": "nikrun.updatePackage",
+          "when": "view == nikrun.dependenciesView && viewItem == nikrun.package.git",
+          "group": "inline@2"
+        },
+        {
+          "command": "nikrun.revealPath",
+          "when": "view == nikrun.dependenciesView && viewItem == nikrun.package.git",
+          "group": "1_actions"
+        },
+        {
+          "command": "nikrun.openPackageDir",
+          "when": "view == nikrun.dependenciesView && viewItem == nikrun.package.cached",
+          "group": "inline@1"
+        },
+        {
+          "command": "nikrun.revealPath",
+          "when": "view == nikrun.dependenciesView && viewItem == nikrun.package.cached",
+          "group": "1_actions"
+        },
+        {
+          "command": "nikrun.updateSingleSdk",
+          "when": "view == nikrun.sdksView && viewItem == nikrun.sdk.update",
+          "group": "inline@1"
+        },
+        {
+          "command": "nikrun.revealPath",
+          "when": "view == nikrun.sdksView && viewItem == nikrun.sdk.update",
+          "group": "1_actions"
+        },
+        {
+          "command": "nikrun.uninstallSdk",
+          "when": "view == nikrun.sdksView && viewItem == nikrun.sdk.update",
+          "group": "2_danger"
+        },
+        {
+          "command": "nikrun.revealPath",
+          "when": "view == nikrun.sdksView && viewItem =~ /^nikrun\\.(sdk|targetPack|crossTools|sysroot)$/",
+          "group": "inline@1"
+        },
+        {
+          "command": "nikrun.uninstallSdk",
+          "when": "view == nikrun.sdksView && viewItem =~ /^nikrun\\.(sdk|targetPack|crossTools|sysroot)$/",
+          "group": "2_danger"
         }
       ]
     },

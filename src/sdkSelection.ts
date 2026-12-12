@@ -18,12 +18,12 @@ export interface HostTarget {
 /** The fields of a `nik sdk list --remote --json` entry the selection reads. */
 export interface RemoteSdkEntry {
   fpc: { version: string };
-  target: { triplet: string };
+  host: { triplet: string };
   git: { commit?: string | null };
   builtAtUtc?: string;
-  /** An SDK of the same version and target is installed (this build or another one). */
+  /** An SDK of the same version and host is installed (this build or another one). */
   installed: boolean;
-  /** An SDK of the same version and target is installed, but it is another build than this entry. */
+  /** An SDK of the same version and host is installed, but it is another build than this entry. */
   updateAvailable?: boolean;
   installedCommit?: string | null;
 }
@@ -57,7 +57,44 @@ export function sdkInstallArgs(version: string, target?: string): string[] {
   if (!target || dash <= 0 || dash === target.length - 1) {
     return ['install', version];
   }
-  return ['install', version, '--os', target.slice(dash + 1), '--arch', target.slice(0, dash)];
+  return ['install', version, '--target', target];
+}
+
+function hostTargetFlags(host?: { readonly os?: string; readonly cpu?: string }): string[] {
+  const osName = (host?.os ?? '').trim();
+  const cpuName = (host?.cpu ?? '').trim();
+  if (osName.length > 0 && cpuName.length > 0) {
+    return ['--os', osName, '--arch', cpuName];
+  }
+  return [];
+}
+
+/** Arguments of `nik sdk` that update an installed Free Pascal SDK. */
+export function sdkUpdateArgs(version: string, host?: { readonly os?: string; readonly cpu?: string }): string[] {
+  return ['update', version, ...hostTargetFlags(host)];
+}
+
+/** Arguments of `nik sdk` that uninstall an installed Free Pascal SDK. */
+export function sdkUninstallArgs(version: string, host?: { readonly os?: string; readonly cpu?: string }): string[] {
+  return ['uninstall', version, ...hostTargetFlags(host)];
+}
+
+/** Arguments of `nik sdk` that uninstall an installed cross-target units pack. */
+export function targetPackUninstallArgs(version: string, targetTriplet: string): string[] {
+  return ['uninstall', version, '--target', targetTriplet];
+}
+
+/** Arguments of `nik sdk` that uninstall an installed cross-tools pack. */
+export function crossToolsUninstallArgs(
+  targetOs: string,
+  host?: { readonly os?: string; readonly cpu?: string }
+): string[] {
+  return ['uninstall', '--tools', targetOs, ...hostTargetFlags(host)];
+}
+
+/** Arguments of `nik sdk` that uninstall an installed target sysroot pack. */
+export function sysrootUninstallArgs(targetTriplet: string): string[] {
+  return ['uninstall', '--sysroot', targetTriplet];
 }
 
 export function formatShortCommit(commit?: string | null): string {
@@ -121,7 +158,7 @@ export function pickHostRemoteEntry<T extends RemoteSdkEntry>(
     for (const e of entries) {
       if (
         e.fpc.version.toLowerCase() === version.toLowerCase() &&
-        e.target.triplet.toLowerCase() === triplet &&
+        e.host.triplet.toLowerCase() === triplet &&
         (newest === undefined || (e.builtAtUtc ?? '') > (newest.builtAtUtc ?? ''))
       ) {
         newest = e;

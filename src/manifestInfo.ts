@@ -8,8 +8,8 @@
 
 import { errorMessage } from './nikJson';
 
-/** The `nik` release that introduced `nik inspect manifest`, the oldest one this extension works with. */
-export const MinimumNikVersion = '0.5.0';
+/** The `nik` release that introduced the `0.6.0` SDK/package JSON schema, the oldest one this extension works with. */
+export const MinimumNikVersion = '0.6.0';
 
 /** Where the installation (and update) of `nik` is described. */
 export const NikInstallUrl = 'https://nikrun.dev/docs/installation';
@@ -253,4 +253,67 @@ export async function queryToolchainStatus(query: ManifestQuery, profile: string
     }
     return failedStatus(message);
   }
+}
+
+/** One item reported by `nik inspect manifest --recursive --json`. */
+export type RecursiveManifestEntry =
+  | {
+      readonly ok: true;
+      readonly manifestPath: string;
+      readonly projectDir: string;
+      readonly info: ManifestInfo;
+      readonly profileUndefined: boolean;
+    }
+  | {
+      readonly ok: false;
+      readonly manifestPath: string;
+      readonly projectDir: string;
+      readonly error: string;
+    };
+
+/** Arguments of `nik inspect manifest --recursive` for `profile` under `rootDir`, without `--json`. */
+export function recursiveManifestArgs(profile: string, rootDir: string): string[] {
+  return ['inspect', 'manifest', '--recursive', '--profile', profile, '--manifest', rootDir];
+}
+
+/** Checks the parsed JSON of `nik inspect manifest --recursive --json` and returns typed per-manifest entries. */
+export function parseRecursiveManifests(value: unknown): RecursiveManifestEntry[] {
+  if (typeof value !== 'object' || value === null) {
+    throw invalid('not an object');
+  }
+  const root = value as Record<string, unknown>;
+  if (root.success !== true) {
+    throw invalid('success');
+  }
+  if (!Array.isArray(root.manifests)) {
+    throw invalid('manifests');
+  }
+  return root.manifests.map((raw, index): RecursiveManifestEntry => {
+    if (typeof raw !== 'object' || raw === null) {
+      throw invalid(`manifests[${index}]`);
+    }
+    const item = raw as Record<string, unknown>;
+    if (item.success === true) {
+      const info = parseManifestInfo(item);
+      if (typeof item.profileUndefined !== 'boolean') {
+        throw invalid(`manifests[${index}].profileUndefined`);
+      }
+      return {
+        ok: true,
+        manifestPath: info.manifestPath,
+        projectDir: info.projectDir,
+        info,
+        profileUndefined: item.profileUndefined
+      };
+    }
+    if (item.success === false) {
+      return {
+        ok: false,
+        manifestPath: requireString(item.manifestPath, `manifests[${index}].manifestPath`),
+        projectDir: requireString(item.projectDir, `manifests[${index}].projectDir`),
+        error: requireString(item.error, `manifests[${index}].error`)
+      };
+    }
+    throw invalid(`manifests[${index}].success`);
+  });
 }

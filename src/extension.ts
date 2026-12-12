@@ -24,19 +24,23 @@ import { InactiveRegionsController } from './inactiveRegionsController';
 import { settingsImpact } from './lspSettings';
 import { nikLacksManifestCommand, nikTooOldMessage } from './manifestInfo';
 import { errorMessage } from './nikJson';
-import { folderName, ManifestGlob, Project, projectName } from './projectRoot';
+import { folderName, ManifestFileNames, ManifestGlob, Project, projectName } from './projectRoot';
 import { ProjectTracker } from './projectTracker';
 import { hostTriplets, sdkInstallArgs, SdkPickItem, sdkPickItem } from './sdkSelection';
+import { SidebarNode } from './sidebarModel';
+import { NikSidebarController } from './sidebarViews';
 import { NikStatusBar } from './statusBar';
 import { NikTaskProvider } from './taskProvider';
 import { NikTestController } from './testController';
 
 const NIK_SDK_TASK_TYPE = 'nik-sdk';
+const NIK_PKG_TASK_TYPE = 'nik-pkg';
 
 let projectTracker: ProjectTracker | undefined;
 let lspManager: NikLspManager | undefined;
 let inactiveRegions: InactiveRegionsController | undefined;
 let statusBar: NikStatusBar | undefined;
+let sidebar: NikSidebarController | undefined;
 let testController: NikTestController | undefined;
 let taskProvider: NikTaskProvider | undefined;
 let debugConfigProvider: NikDebugConfigurationProvider | undefined;
@@ -151,13 +155,163 @@ async function runUpdateInstalledSdks(): Promise<void> {
   await executeSdkTask(nikExe, ['update'], 'sdk update');
 }
 
-async function openWorkspaceManifest(): Promise<void> {
-  const manifestPath = activeProject()?.manifestPath;
+async function executePkgTask(nikExe: string, pkgArgs: string[], label: string, cwd: string): Promise<void> {
+  const execution = new vscode.ProcessExecution(
+    nikExe,
+    buildGlobalNikArgs(['pkg', ...pkgArgs], false),
+    { cwd }
+  );
+  const task = new vscode.Task(
+    { type: NIK_PKG_TASK_TYPE, args: pkgArgs },
+    vscode.TaskScope.Workspace,
+    label,
+    'nik',
+    execution,
+    []
+  );
+  task.presentationOptions = {
+    reveal: vscode.TaskRevealKind.Always,
+    panel: vscode.TaskPanelKind.Shared,
+    clear: true
+  };
+  await vscode.tasks.executeTask(task);
+}
+
+function asSidebarNode(arg: unknown): SidebarNode | undefined {
+  return arg && typeof arg === 'object' ? (arg as SidebarNode) : undefined;
+}
+
+async function openWorkspaceManifest(arg?: unknown): Promise<void> {
+  const node = asSidebarNode(arg);
+  const manifestPath =
+    typeof arg === 'string'
+      ? arg
+      : typeof node?.manifestPath === 'string'
+        ? node.manifestPath
+        : activeProject()?.manifestPath;
   if (!manifestPath) {
     return;
   }
   const doc = await vscode.workspace.openTextDocument(manifestPath);
   await vscode.window.showTextDocument(doc);
+}
+
+async function activateProjectFromSidebar(arg?: unknown): Promise<void> {
+  const tracker = projectTracker;
+  if (!tracker) {
+    return;
+  }
+  const node = asSidebarNode(arg);
+  const candidate = node?.project ?? (arg && typeof arg === 'object' && 'manifestPath' in arg ? (arg as Project) : undefined);
+  if (candidate) {
+    tracker.choose(candidate);
+  }
+}
+
+async function runFetchPackages(): Promise<void> {
+  const nikExe = resolveNikExecutable();
+  if (!nikExe) {
+    await promptMissingCli();
+    return;
+  }
+  const project = activeProject();
+  if (!project) {
+    void vscode.window.showInformationMessage('Nikrun: No nik.yaml found in the workspace.');
+    return;
+  }
+  await executePkgTask(nikExe, ['fetch'], 'pkg fetch', project.dir);
+}
+
+async function runUpdatePackages(): Promise<void> {
+  const nikExe = resolveNikExecutable();
+  if (!nikExe) {
+    await promptMissingCli();
+    return;
+  }
+  const project = activeProject();
+  if (!project) {
+    void vscode.window.showInformationMessage('Nikrun: No nik.yaml found in the workspace.');
+    return;
+  }
+  await executePkgTask(nikExe, ['update'], 'pkg update', project.dir);
+}
+
+async function runUpdateSinglePackage(arg?: unknown): Promise<void> {
+  const pkg = asSidebarNode(arg)?.packageItem;
+  if (!pkg) {
+    return;
+  }
+  const nikExe = resolveNikExecutable();
+  if (!nikExe) {
+    await promptMissingCli();
+    return;
+  }
+  const project = activeProject();
+  if (!project) {
+    return;
+  }
+  await executePkgTask(nikExe, ['update', pkg.name], `pkg update ${pkg.name}`, project.dir);
+}
+
+async function openPackageDir(arg?: unknown): Promise<void> {
+  const targetDir = typeof arg === 'string' ? arg : asSidebarNode(arg)?.revealPath;
+  if (!targetDir) {
+    return;
+  }
+  for (const name of ManifestFileNames) {
+    const manifestUri = vscode.Uri.file(path.join(targetDir, name));
+    try {
+      await vscode.workspace.fs.stat(manifestUri);
+      const doc = await vscode.workspace.openTextDocument(manifestUri);
+      await vscode.window.showTextDocument(doc);
+      return;
+    } catch {
+      // Try next manifest filename
+    }
+  }
+  await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(targetDir));
+}
+
+async function revealPathInOs(arg?: unknown): Promise<void> {
+  const targetPath = typeof arg === 'string' ? arg : asSidebarNode(arg)?.revealPath;
+  if (!targetPath) {
+    return;
+  }
+  await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(targetPath));
+}
+
+async function runUpdateSingleSdk(arg?: unknown): Promise<void> {
+  const spec = asSidebarNode(arg)?.updateSpec;
+  if (!spec) {
+    return;
+  }
+  const nikExe = resolveNikExecutable();
+  if (!nikExe) {
+    await promptMissingCli();
+    return;
+  }
+  await executeSdkTask(nikExe, [...spec.args], spec.label);
+}
+
+async function runUninstallSdk(arg?: unknown): Promise<void> {
+  const spec = asSidebarNode(arg)?.uninstallSpec;
+  if (!spec) {
+    return;
+  }
+  const nikExe = resolveNikExecutable();
+  if (!nikExe) {
+    await promptMissingCli();
+    return;
+  }
+  const choice = await vscode.window.showWarningMessage(
+    `Uninstall ${spec.label}?`,
+    { modal: true },
+    'Uninstall'
+  );
+  if (choice !== 'Uninstall') {
+    return;
+  }
+  await executeSdkTask(nikExe, [...spec.args], `sdk uninstall ${spec.label}`);
 }
 
 async function initWorkspaceProject(): Promise<void> {
@@ -247,6 +401,25 @@ async function projectProfiles(): Promise<string[] | undefined> {
   }
 }
 
+async function updateActiveProfile(profileName: string): Promise<void> {
+  const targetScope = vscode.workspace.workspaceFolders?.length
+    ? vscode.ConfigurationTarget.Workspace
+    : vscode.ConfigurationTarget.Global;
+  await vscode.workspace.getConfiguration('nikrun').update('profile', profileName, targetScope);
+}
+
+async function setProfileFromSidebar(arg?: unknown, targetProject?: unknown): Promise<void> {
+  const node = asSidebarNode(arg);
+  const profileName = typeof arg === 'string' ? arg : node?.profile;
+  if (!profileName || profileName.trim().length === 0) {
+    return;
+  }
+  if (targetProject && typeof targetProject === 'object' && 'manifestPath' in targetProject) {
+    projectTracker?.choose(targetProject as Project);
+  }
+  await updateActiveProfile(profileName.trim());
+}
+
 async function selectActiveProfile(): Promise<void> {
   const profiles = await projectProfiles();
   if (!profiles) {
@@ -266,11 +439,7 @@ async function selectActiveProfile(): Promise<void> {
     return;
   }
 
-  const targetScope = vscode.workspace.workspaceFolders?.length
-    ? vscode.ConfigurationTarget.Workspace
-    : vscode.ConfigurationTarget.Global;
-
-  await vscode.workspace.getConfiguration('nikrun').update('profile', chosen.label, targetScope);
+  await updateActiveProfile(chosen.label);
 }
 
 /** Picks the active project among the manifests of the workspace. */
@@ -390,12 +559,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     onStopped: () => inactiveRegions?.clear()
   });
   statusBar = new NikStatusBar((line) => lspManager?.log(line), activeProject);
+  sidebar = new NikSidebarController(
+    () => tracker.projects,
+    activeProject,
+    (line) => lspManager?.log(line)
+  );
   taskProvider = new NikTaskProvider(projectLookup, () => tracker.projects);
   testController = new NikTestController(activeProject);
   debugConfigProvider = new NikDebugConfigurationProvider(projectLookup, {
     log: (line) => lspManager?.log(line),
     onMissingCli: promptMissingCli,
     onSdkAutoInstalled: async () => {
+      sidebar?.refresh('all');
       await statusBar?.refresh();
       await restartOrStartLsp();
     },
@@ -407,6 +582,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     inactiveRegions,
     lspManager,
     statusBar,
+    sidebar,
     testController,
     vscode.tasks.registerTaskProvider(NikTaskProvider.NikTaskType, taskProvider),
     vscode.debug.registerDebugConfigurationProvider(NikDebugType, debugConfigProvider),
@@ -421,6 +597,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand('nikrun.restartLanguageServer', async () => {
       invalidateNikExecutable();
       debugConfigProvider?.invalidate();
+      sidebar?.refresh('all');
       await statusBar?.refresh();
       const ok = await restartOrStartLsp();
       if (ok) {
@@ -442,27 +619,46 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand('nikrun.runTests', () => testController?.runAll(false)),
     vscode.commands.registerCommand('nikrun.runTestsClean', () => testController?.runAll(true)),
     vscode.commands.registerCommand('nikrun.refreshTests', () => testController?.refresh(true)),
-    vscode.commands.registerCommand('nikrun.showOutput', () => lspManager?.showOutput())
+    vscode.commands.registerCommand('nikrun.showOutput', () => lspManager?.showOutput()),
+    vscode.commands.registerCommand('nikrun.refreshSidebar', () => sidebar?.refresh('all')),
+    vscode.commands.registerCommand('nikrun.activateProject', activateProjectFromSidebar),
+    vscode.commands.registerCommand('nikrun.setProfile', setProfileFromSidebar),
+    vscode.commands.registerCommand('nikrun.fetchPackages', runFetchPackages),
+    vscode.commands.registerCommand('nikrun.updatePackages', runUpdatePackages),
+    vscode.commands.registerCommand('nikrun.updatePackage', runUpdateSinglePackage),
+    vscode.commands.registerCommand('nikrun.openPackageDir', openPackageDir),
+    vscode.commands.registerCommand('nikrun.uninstallSdk', runUninstallSdk),
+    vscode.commands.registerCommand('nikrun.updateSingleSdk', runUpdateSingleSdk),
+    vscode.commands.registerCommand('nikrun.revealPath', revealPathInOs)
   );
 
-  // Refresh the Language Status on nik.yaml edits. The project tracker follows created and deleted
-  // manifests and workspace folder changes; the Test Explorer watches nik.yaml itself and honours
+  // Refresh the Language Status and sidebar on nik.yaml / nik.lock edits. The project tracker follows created
+  // and deleted manifests and workspace folder changes; the Test Explorer watches nik.yaml itself and honours
   // nikrun.test.autoRefresh.
   const manifestWatcher = vscode.workspace.createFileSystemWatcher(ManifestGlob);
   manifestWatcher.onDidChange(
     () => {
+      sidebar?.refresh('all');
       void statusBar?.refresh();
     },
     null,
     context.subscriptions
   );
-  context.subscriptions.push(manifestWatcher);
+  const lockWatcher = vscode.workspace.createFileSystemWatcher('**/nik.lock');
+  const refreshDependencies = (): void => {
+    sidebar?.refresh('dependencies');
+  };
+  lockWatcher.onDidCreate(refreshDependencies, null, context.subscriptions);
+  lockWatcher.onDidChange(refreshDependencies, null, context.subscriptions);
+  lockWatcher.onDidDelete(refreshDependencies, null, context.subscriptions);
+  context.subscriptions.push(manifestWatcher, lockWatcher);
 
   // Another active project (editor in another project, manifest created or deleted, folders
   // changed): only then `nik lsp` restarts, not on every editor switch.
   tracker.onDidChange(
     async (project) => {
       lspManager?.log(`[Nikrun] Active project: ${project ? project.manifestPath : 'none'}`);
+      sidebar?.refresh('activeProject');
       await statusBar?.refresh();
       testController?.scheduleRefresh(true);
       await restartOrStartLsp();
@@ -482,6 +678,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         debugConfigProvider?.invalidate();
       }
       if (impact.toolchain) {
+        sidebar?.refresh('all');
         await statusBar?.refresh();
         testController?.scheduleRefresh(true);
       }
@@ -498,12 +695,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       }
       const taskType = e.execution.task.definition.type;
       if (taskType === NIK_SDK_TASK_TYPE) {
+        sidebar?.refresh('all');
         await statusBar?.refresh();
         await restartOrStartLsp();
-      } else if (taskType === NikTaskProvider.NikTaskType && statusBar?.isProjectSdkMissing) {
-        await statusBar.refresh();
-        if (!statusBar.isProjectSdkMissing) {
-          await restartOrStartLsp();
+      } else if (taskType === NIK_PKG_TASK_TYPE) {
+        sidebar?.refresh('dependencies');
+        await restartOrStartLsp();
+      } else if (taskType === NikTaskProvider.NikTaskType) {
+        sidebar?.refresh('dependencies');
+        sidebar?.refresh('sdks');
+        if (statusBar?.isProjectSdkMissing) {
+          await statusBar.refresh();
+          if (!statusBar.isProjectSdkMissing) {
+            await restartOrStartLsp();
+          }
         }
       }
     })

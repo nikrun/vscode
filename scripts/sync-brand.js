@@ -14,7 +14,9 @@ const assets = [
   ['svg/nikrun-icon-light.svg', 'file-icon-light.svg'],
   ['svg/nikrun-icon-dark-mono.svg', 'file-icon-dark.svg'],
   // Single-glyph icon font (U+E001) for contributes.icons
-  ['font/nikrun-icons.woff', 'nikrun-icons.woff']
+  ['font/nikrun-icons.woff', 'nikrun-icons.woff'],
+  // Activity bar container mask icon
+  ['svg/nikrun-icon-light.svg', 'activity-bar-icon.svg']
 ];
 
 const missing = assets.filter(([source]) => !fs.existsSync(path.join(brandDir, source)));

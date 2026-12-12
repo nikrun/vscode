@@ -78,6 +78,12 @@ function normalize(rules: PathRules, value: string): string {
   return normalized;
 }
 
+/** Normalized comparison key for a project directory (case-insensitive on Windows). */
+export function projectKey(dir: string, platform: string): string {
+  const rules = rulesFor(platform);
+  return rules.key(normalize(rules, dir));
+}
+
 /** True when `childKey` is `parentKey` or lies below it (both comparison keys). */
 function isWithinKey(rules: PathRules, childKey: string, parentKey: string): boolean {
   const prefix = parentKey.endsWith(rules.p.sep) ? parentKey : parentKey + rules.p.sep;

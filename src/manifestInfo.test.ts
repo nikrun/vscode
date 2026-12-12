@@ -9,7 +9,9 @@ import {
   NikInstallUrl,
   nikTooOldMessage,
   parseManifestInfo,
+  parseRecursiveManifests,
   queryToolchainStatus,
+  recursiveManifestArgs,
   sdkShortCommit,
   toolchainStatus,
   undefinedProfileStatus
@@ -126,7 +128,7 @@ describe('nikLacksManifestCommand', () => {
   });
 
   it('names the minimum nik and where to update it', () => {
-    assert.match(nikTooOldMessage(), /nik 0\.5\.0 or newer/);
+    assert.match(nikTooOldMessage(), /nik 0\.6\.0 or newer/);
     assert.ok(nikTooOldMessage().includes(NikInstallUrl));
   });
 });
@@ -289,5 +291,74 @@ describe('queryToolchainStatus', () => {
       assert.deepEqual(asked, [profile]);
       assert.equal(status.problem, message);
     }
+  });
+});
+
+describe('recursiveManifestArgs & parseRecursiveManifests', () => {
+  it('builds the CLI arguments', () => {
+    assert.deepEqual(recursiveManifestArgs('release', '/work/repo'), [
+      'inspect',
+      'manifest',
+      '--recursive',
+      '--profile',
+      'release',
+      '--manifest',
+      '/work/repo'
+    ]);
+  });
+
+  it('parses valid entries, profileUndefined fallback and broken manifest errors', () => {
+    const valid = { ...sampleJson(), profileUndefined: false };
+    const fallback = { ...sampleJson(), activeProfile: 'debug', profileUndefined: true };
+    const broken = {
+      success: false,
+      manifestPath: 'C:\\work\\broken\\nik.yaml',
+      projectDir: 'C:\\work\\broken',
+      error: 'invalid YAML'
+    };
+    const parsed = parseRecursiveManifests({
+      success: true,
+      rootDir: 'C:\\Dev\\nikrun\\cli',
+      manifests: [valid, fallback, broken]
+    });
+    assert.equal(parsed.length, 3);
+    assert.equal(parsed[0].ok, true);
+    if (parsed[0].ok) {
+      assert.equal(parsed[0].profileUndefined, false);
+      assert.equal(parsed[0].info.name, 'nik');
+    }
+    assert.equal(parsed[1].ok, true);
+    if (parsed[1].ok) {
+      assert.equal(parsed[1].profileUndefined, true);
+    }
+    assert.deepEqual(parsed[2], {
+      ok: false,
+      manifestPath: 'C:\\work\\broken\\nik.yaml',
+      projectDir: 'C:\\work\\broken',
+      error: 'invalid YAML'
+    });
+  });
+
+  it('rejects malformed recursive payloads', () => {
+    assert.throws(() => parseRecursiveManifests(null), /\(not an object\)/);
+    assert.throws(() => parseRecursiveManifests({ success: false, manifests: [] }), /\(success\)/);
+    assert.throws(() => parseRecursiveManifests({ success: true, manifests: 'bad' }), /\(manifests\)/);
+    assert.throws(() => parseRecursiveManifests({ success: true, manifests: [null] }), /\(manifests\[0\]\)/);
+    assert.throws(
+      () => parseRecursiveManifests({ success: true, manifests: [{ ...sampleJson(), profileUndefined: 'no' }] }),
+      /\(manifests\[0\]\.profileUndefined\)/
+    );
+    assert.throws(
+      () => parseRecursiveManifests({ success: true, manifests: [{ success: 'maybe' }] }),
+      /\(manifests\[0\]\.success\)/
+    );
+    assert.throws(
+      () =>
+        parseRecursiveManifests({
+          success: true,
+          manifests: [{ success: false, manifestPath: 1, projectDir: 'x', error: 'e' }]
+        }),
+      /\(manifests\[0\]\.manifestPath\)/
+    );
   });
 });

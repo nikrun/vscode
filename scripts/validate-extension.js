@@ -62,7 +62,32 @@ for (const entry of pkg.contributes?.menus?.commandPalette ?? []) {
   assert.ok(declaredCommands.has(entry.command), `commandPalette entry references undeclared command '${entry.command}'`);
   assert.ok(typeof entry.when === 'string' && entry.when.length > 0, `commandPalette entry '${entry.command}' needs a when clause`);
 }
+for (const menuKey of ['view/title', 'view/item/context']) {
+  for (const entry of pkg.contributes?.menus?.[menuKey] ?? []) {
+    assert.ok(declaredCommands.has(entry.command), `${menuKey} entry references undeclared command '${entry.command}'`);
+    assert.ok(typeof entry.when === 'string' && entry.when.length > 0, `${menuKey} entry '${entry.command}' needs a when clause`);
+  }
+}
 console.log('[PASS] Verified contributed commands match the sources');
+
+// Verify Activity Bar container and Nikrun views
+const activityContainers = pkg.contributes?.viewsContainers?.activitybar ?? [];
+const nikrunContainer = activityContainers.find((c) => c.id === 'nikrun');
+assert.ok(nikrunContainer, "package.json contributes.viewsContainers.activitybar must declare 'nikrun'");
+assert.ok(
+  typeof nikrunContainer.icon === 'string' && fs.existsSync(path.join(rootDir, nikrunContainer.icon)),
+  `Activity bar container 'nikrun' icon must exist: ${nikrunContainer.icon}`
+);
+const nikrunViews = pkg.contributes?.views?.nikrun ?? [];
+assert.deepStrictEqual(
+  nikrunViews.map((v) => v.id),
+  ['nikrun.projectsView', 'nikrun.dependenciesView', 'nikrun.sdksView'],
+  'package.json contributes.views.nikrun must declare projectsView, dependenciesView and sdksView'
+);
+for (const view of nikrunViews) {
+  assert.strictEqual(view.when, 'nikrun.hasManifest', `View '${view.id}' must be gated by nikrun.hasManifest`);
+}
+console.log('[PASS] Verified Nikrun Activity Bar container and sidebar views');
 
 // Every `nikrun.*` context key a when clause tests must be set somewhere in src/, or the command or
 // key binding would stay hidden for good.
@@ -77,10 +102,14 @@ for (const file of fs.readdirSync(path.join(rootDir, 'src'))) {
 }
 const whenClauses = [
   ...(pkg.contributes?.menus?.commandPalette ?? []).map((entry) => entry.when),
+  ...(pkg.contributes?.menus?.['view/title'] ?? []).map((entry) => entry.when),
+  ...(pkg.contributes?.menus?.['view/item/context'] ?? []).map((entry) => entry.when),
+  ...nikrunViews.map((view) => view.when),
   ...(pkg.contributes?.keybindings ?? []).map((kb) => kb.when)
 ];
 for (const when of whenClauses) {
-  for (const key of (when ?? '').match(/nikrun\.[A-Za-z]+/g) ?? []) {
+  const withoutViewFilters = (when ?? '').replace(/\b(?:view|viewItem)\s*(?:==|!=|=~)\s*(?:\/[^/]+\/[a-z]*|\S+)/g, '');
+  for (const key of withoutViewFilters.match(/nikrun\.[A-Za-z]+/g) ?? []) {
     assert.ok(setContextKeys.has(key), `when clause '${when}' tests context key '${key}', which src/ never sets`);
   }
 }
@@ -257,7 +286,8 @@ const brandAssets = [
   'images/icon.png',
   'images/file-icon-light.svg',
   'images/file-icon-dark.svg',
-  'images/nikrun-icons.woff'
+  'images/nikrun-icons.woff',
+  'images/activity-bar-icon.svg'
 ];
 for (const rel of brandAssets) {
   const full = path.join(rootDir, rel);
@@ -284,6 +314,12 @@ assert.ok(
   'Bundled dist/extension.js does not register the nik dap debug adapter'
 );
 console.log('[PASS] Verified debugAdapter is bundled');
+
+assert.ok(
+  bundleSource.includes('createTreeView') && bundleSource.includes('nikrun.projectsView'),
+  'Bundled dist/extension.js does not contain the Nikrun sidebar tree views'
+);
+console.log('[PASS] Verified sidebar views are bundled');
 
 // README.md is the Marketplace page: a replacement character means it was saved with a wrong
 // encoding somewhere and shows up as garbage there.

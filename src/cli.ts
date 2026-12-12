@@ -5,28 +5,105 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { nikCommandArgs, NikCommandOptions } from './nikArgs';
 import { findNikExecutable, NikExecutableCache, NikLookup } from './nikExecutable';
-import { ManifestInfo, manifestArgs, parseManifestInfo } from './manifestInfo';
+import {
+  ManifestInfo,
+  manifestArgs,
+  parseManifestInfo,
+  parseRecursiveManifests,
+  recursiveManifestArgs,
+  RecursiveManifestEntry
+} from './manifestInfo';
 import { parseNikJson } from './nikJson';
 import { HostTarget, RemoteSdkEntry, sdkHostTarget } from './sdkSelection';
+
+export interface PlatformTriplet {
+  os: string;
+  cpu: string;
+  triplet: string;
+}
 
 export interface InstalledSdkItem {
   id: string;
   fpc: { version: string };
   git: { ref?: string; commit?: string | null };
-  target: { os: string; cpu: string; triplet: string };
+  host: PlatformTriplet;
+  crossCpus?: string[];
+  builtAtUtc?: string;
   installPath: string;
+  sizeBytes?: number;
+  updateAvailable?: boolean;
+  latestCommit?: string | null;
+}
+
+export interface InstalledTargetPackItem {
+  id: string;
+  fpc: { version: string };
+  git: { ref?: string; commit?: string | null };
+  target: PlatformTriplet;
+  builtAtUtc?: string;
+  installPath: string;
+  sizeBytes?: number;
+}
+
+export interface InstalledCrossToolsItem {
+  id: string;
+  version: string;
+  host: PlatformTriplet;
+  targetOs: string;
+  targets: string[];
+  builtAtUtc?: string;
+  installPath: string;
+  sizeBytes?: number;
+}
+
+export interface InstalledSysrootItem {
+  id: string;
+  baseline: string;
+  distro: string;
+  target: PlatformTriplet;
+  dynamicLinker?: string;
+  builtAtUtc?: string;
+  installPath: string;
+  sizeBytes?: number;
 }
 
 export interface RemoteSdkItem extends RemoteSdkEntry {
   id: string;
-  target: { os: string; cpu: string; triplet: string };
+  host: PlatformTriplet;
   sizeBytes: number;
   installedId?: string | null;
 }
 
 export interface SdkListResponse {
   nikrunHome: string;
+  totalSizeBytes?: number;
   sdks: InstalledSdkItem[];
+  targets?: InstalledTargetPackItem[];
+  crossTools?: InstalledCrossToolsItem[];
+  sysroots?: InstalledSysrootItem[];
+}
+
+export interface PackageItem {
+  id: string;
+  name: string;
+  kind: string;
+  scope: 'build' | 'test';
+  cached: boolean;
+  direct: boolean;
+  overriddenLocally: boolean;
+  url: string | null;
+  subpath: string | null;
+  version: string | null;
+  rev: string | null;
+  integrity: string | null;
+  rootDir: string | null;
+}
+
+export interface PackageListResponse {
+  manifestPath: string;
+  lockPath: string | null;
+  lockUpdated: boolean;
+  packages: PackageItem[];
 }
 
 export interface InitProjectResponse {
@@ -246,6 +323,31 @@ export function execNikJson<T>(nikExe: string, subArgs: string[], cwd?: string):
  */
 export async function queryManifest(nikExe: string, manifestPath: string, profile: string): Promise<ManifestInfo> {
   return parseManifestInfo(await execNikJson<unknown>(nikExe, manifestArgs(profile, manifestPath), path.dirname(manifestPath)));
+}
+
+/** `nik inspect manifest --recursive --json` under `rootDir` resolved with `profile`. */
+export async function queryWorkspaceManifests(
+  nikExe: string,
+  rootDir: string,
+  profile: string
+): Promise<RecursiveManifestEntry[]> {
+  return parseRecursiveManifests(
+    await execNikJson<unknown>(nikExe, recursiveManifestArgs(profile, rootDir), rootDir)
+  );
+}
+
+/** `nik sdk list --json`: installed SDKs, target packs, cross-tools and sysroots in `~/.nikrun`. */
+export function querySdkList(nikExe: string): Promise<SdkListResponse> {
+  return execNikJson<SdkListResponse>(nikExe, ['sdk', 'list']);
+}
+
+/** `nik pkg list --test --offline --json` for `manifestPath` resolved with `profile`. */
+export function queryPackages(nikExe: string, manifestPath: string, profile: string): Promise<PackageListResponse> {
+  return execNikJson<PackageListResponse>(
+    nikExe,
+    ['pkg', 'list', '--profile', profile, '--manifest', manifestPath, '--test', '--offline'],
+    path.dirname(manifestPath)
+  );
 }
 
 /**
