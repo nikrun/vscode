@@ -1,6 +1,6 @@
 /**
- * Which prebuilt Free Pascal SDK `nik sdk install <version>` picks for this machine, and what the
- * SDK picker offers for it, kept free of the `vscode` API.
+ * Which prebuilt Free Pascal compiler `nik sdk install <version>` picks for this machine, and what
+ * the compiler picker offers for it, kept free of the `vscode` API.
  *
  * `nik` installs the newest build (`builtAtUtc`) of the version for its host target
  * (`<cpu>-<os>`, on Windows ARM64 falling back to `x86_64-win64` when there is no native build).
@@ -15,15 +15,15 @@ export interface HostTarget {
   readonly cpu: string;
 }
 
-/** The fields of a `nik sdk list --remote --json` entry the selection reads. */
-export interface RemoteSdkEntry {
+/** The fields of a `nik sdk list --remote --json` compiler entry the selection reads. */
+export interface RemoteCompilerEntry {
   fpc: { version: string };
   host: { triplet: string };
   git: { commit?: string | null };
   builtAtUtc?: string;
-  /** An SDK of the same version and host is installed (this build or another one). */
+  /** A compiler of the same version and host is installed (this build or another one). */
   installed: boolean;
-  /** An SDK of the same version and host is installed, but it is another build than this entry. */
+  /** A compiler of the same version and host is installed, but it is another build than this entry. */
   updateAvailable?: boolean;
   installedCommit?: string | null;
 }
@@ -69,22 +69,22 @@ function hostTargetFlags(host?: { readonly os?: string; readonly cpu?: string })
   return [];
 }
 
-/** Arguments of `nik sdk` that update an installed Free Pascal SDK. */
-export function sdkUpdateArgs(version: string, host?: { readonly os?: string; readonly cpu?: string }): string[] {
+/** Arguments of `nik sdk` that update an installed Free Pascal compiler. */
+export function compilerUpdateArgs(version: string, host?: { readonly os?: string; readonly cpu?: string }): string[] {
   return ['update', version, ...hostTargetFlags(host)];
 }
 
-/** Arguments of `nik sdk` that uninstall an installed Free Pascal SDK. */
-export function sdkUninstallArgs(version: string, host?: { readonly os?: string; readonly cpu?: string }): string[] {
+/** Arguments of `nik sdk` that uninstall an installed Free Pascal compiler. */
+export function compilerUninstallArgs(version: string, host?: { readonly os?: string; readonly cpu?: string }): string[] {
   return ['uninstall', version, ...hostTargetFlags(host)];
 }
 
-/** Arguments of `nik sdk` that uninstall an installed cross-target units pack. */
-export function targetPackUninstallArgs(version: string, targetTriplet: string): string[] {
+/** Arguments of `nik sdk` that uninstall installed Target Units. */
+export function targetUnitsUninstallArgs(version: string, targetTriplet: string): string[] {
   return ['uninstall', version, '--target', targetTriplet];
 }
 
-/** Arguments of `nik sdk` that uninstall an installed cross-tools pack. */
+/** Arguments of `nik sdk` that uninstall installed Cross-Tools. */
 export function crossToolsUninstallArgs(
   targetOs: string,
   host?: { readonly os?: string; readonly cpu?: string }
@@ -92,7 +92,7 @@ export function crossToolsUninstallArgs(
   return ['uninstall', '--tools', targetOs, ...hostTargetFlags(host)];
 }
 
-/** Arguments of `nik sdk` that uninstall an installed target sysroot pack. */
+/** Arguments of `nik sdk` that uninstall an installed Sysroot. */
 export function sysrootUninstallArgs(targetTriplet: string): string[] {
   return ['uninstall', '--sysroot', targetTriplet];
 }
@@ -139,7 +139,7 @@ export function sdkHostTarget(probe: SdkHostProbe): HostTarget {
 export function hostTriplets(host: HostTarget): string[] {
   const triplets = [`${host.cpu}-${host.os}`];
   if (host.os === 'win64' && host.cpu === 'aarch64') {
-    triplets.push('x86_64-win64'); // x86_64 SDKs run emulated on Windows ARM64
+    triplets.push('x86_64-win64'); // x86_64 compilers run emulated on Windows ARM64
   }
   return triplets;
 }
@@ -148,7 +148,7 @@ export function hostTriplets(host: HostTarget): string[] {
  * The entry `nik sdk install <version>` installs on the host: the newest build of the version for
  * the first host target that has one. Undefined when the version has no build for the host.
  */
-export function pickHostRemoteEntry<T extends RemoteSdkEntry>(
+export function pickHostRemoteEntry<T extends RemoteCompilerEntry>(
   entries: readonly T[],
   version: string,
   host: HostTarget
@@ -172,13 +172,13 @@ export function pickHostRemoteEntry<T extends RemoteSdkEntry>(
 }
 
 /**
- * The SDK picker item of a version, undefined when the version has no build for the host.
+ * The compiler picker item of a version, undefined when the version has no build for the host.
  *
  * `updateAvailable` of a remote entry only says that another build of its version and target is
  * installed, so it is read on the newest build alone: there it means what `nik sdk list` reports
  * as update and what `nik sdk update <version>` installs.
  */
-export function sdkPickItem(entries: readonly RemoteSdkEntry[], version: string, host: HostTarget): SdkPickItem | undefined {
+export function sdkPickItem(entries: readonly RemoteCompilerEntry[], version: string, host: HostTarget): SdkPickItem | undefined {
   const entry = pickHostRemoteEntry(entries, version, host);
   if (!entry) {
     return undefined;

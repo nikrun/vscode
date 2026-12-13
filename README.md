@@ -28,13 +28,13 @@
   - Real Free Pascal compiler diagnostics (`ppc* -Cn` errors, warnings, notes, hints) live as you type, using 250 ms debouncing and checkout-local unsaved editor overlays mapped to exact source lines & columns, plus LSP `DiagnosticTag` mapping for `deprecated` and unused/unreachable code.
   - Hierarchical `Document Symbols` (Outline & Breadcrumbs), `Workspace Symbols`, `Go to Definition` deep into local packages and bundled Free Pascal `source/rtl` & `source/packages`, PasDoc & compiler-directive `Hover` documentation (`{$...}` / `(*$...*)`, including short switches, `{$mode}`, and `{$modeswitch}`), `Signature Help`, `Completion`, AST-backed `Semantic Tokens` (with `semanticTokenScopes` mapping non-control-flow Pascal keywords to `keyword.other.declaration.pascal`), dimmed inactive conditional compilation blocks (`nikrun.inactiveRegions.*`), and `Inlay Hints` (call-site parameter names & `var`/`out`/`constref` pass modes, `{$ENDIF}`, procedure/method, control-flow (`if`/`while`/`for`/`case`/`try`/`with`), and `class`/`record` `end;` hints, enum ordinal values, and untyped `const` literal types, configurable via `nikrun.inlayHints.*`).
 - **Nikrun Activity Bar Sidebar:**
-  - Dedicated **Nikrun** Activity Bar container (shown when a workspace contains `nik.yaml` / `nik.yml`) with **Projects**, **Dependencies**, and **SDKs** tree views and `Nikrun: Refresh Sidebar`.
-  - Switch active projects and profiles, run `nik build` / `nik build --clean`, fetch or update dependencies (`nik pkg fetch`, `nik pkg update`), and install, update, or uninstall SDKs, Target Units Packs, Cross-Tools Packs, and Sysroot Packs directly from the sidebar.
+  - Dedicated **Nikrun** Activity Bar container (shown when a workspace contains `nik.yaml` / `nik.yml`) with **Projects**, **Dependencies**, and **SDK** tree views and `Nikrun: Refresh Sidebar`.
+  - Switch active projects and profiles, run `nik build` / `nik build --clean`, fetch or update dependencies (`nik pkg fetch`, `nik pkg update`), and install, update, or uninstall the SDK components in `~/.nikrun/sdk` (Compiler, Target Units, Cross-Tools, and Sysroot) directly from the sidebar.
 - **Unobtrusive Language Status & Profile Switching:**
   - Integrates cleanly into VS Code's native `{}` Language Status indicator (shown only when editing Object Pascal files or `nik.yaml`) rather than cluttering the global status bar.
-  - Shows the Free Pascal version, target and SDK build that `nik build` uses with the active profile, as `nik inspect manifest --json` resolves them from `nik.yaml` (including profile and target overrides), offers to install or update SDKs (`nik sdk install` / `nik sdk update`) via cancellable `--json-stream` progress notifications, and lets you switch between `debug`, `release` and the profiles of `nik.yaml` for both `nik lsp` and `nik build`. A selected profile that `nik.yaml` no longer defines is flagged instead of silently replaced.
+  - Shows the Free Pascal version, target and compiler build that `nik build` uses with the active profile, as `nik inspect manifest --json` resolves them from `nik.yaml` (including profile and target overrides), offers to install or update the Free Pascal compiler (`nik sdk install` / `nik sdk update`) via cancellable `--json-stream` progress notifications, and lets you switch between `debug`, `release` and the profiles of `nik.yaml` for both `nik lsp` and `nik build`. A selected profile that `nik.yaml` no longer defines is flagged instead of silently replaced.
 - **First-Class `nik.yaml` Authoring:**
-  - Native `nik lsp` code intelligence directly inside `nik.yaml` (zero third-party YAML extensions required): attribute `Hover` explanations with exact `ppc*` compiler flag mappings and live SDK/`nik.lock` status, inline inlay hints for SDK install status, `nik.lock` versions, and local paths (`nikrun.inlayHints.manifestHints`), context-aware key/enum/path `Completion` (including the `windows`, `windows.info`, and `windows.manifest` sections), dynamic `toolchain.fpc` version suggestions combining locally installed SDKs with cached online `index.json` releases, `Document Symbols` outline, and `Go to Definition` into `.pas` entry files and package manifests — checked by the same manifest reader as `nik build`, so the editor never disagrees with the build. Run `Nikrun: Fetch Packages (nik pkg fetch)` and `Nikrun: Update Packages (nik pkg update)` with live `--json-stream` progress notifications.
+  - Native `nik lsp` code intelligence directly inside `nik.yaml` (zero third-party YAML extensions required): attribute `Hover` explanations with exact `ppc*` compiler flag mappings and live SDK/`nik.lock` status, inline inlay hints for compiler install status, `nik.lock` versions, and local paths (`nikrun.inlayHints.manifestHints`), context-aware key/enum/path `Completion` (including the `windows`, `windows.info`, and `windows.manifest` sections), dynamic `toolchain.fpc` version suggestions combining locally installed compilers with cached online `index.json` releases, `Document Symbols` outline, and `Go to Definition` into `.pas` entry files and package manifests — checked by the same manifest reader as `nik build`, so the editor never disagrees with the build. Run `Nikrun: Fetch Packages (nik pkg fetch)` and `Nikrun: Update Packages (nik pkg update)` with live `--json-stream` progress notifications.
 - **Instant, Duplicate-Free Builds (`Ctrl+Shift+B`):**
   - Pressing `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS) compiles immediately with the active profile (`nik build --profile <activeProfile>`) with zero extra task-picker dialogs, while delegating *Problems*-panel diagnostics cleanly to `nik lsp` so stale or duplicate markers never accumulate. A default build task of your own (`tasks.json` with `"group": { "kind": "build", "isDefault": true }`) always wins: `Ctrl+Shift+B` then runs it as usual.
 - **Zero-Config Debugging (`nik dap`):**
@@ -58,7 +58,7 @@
 1. **Install the `nik` CLI** (version 0.6.0 or newer, which provides `nik inspect manifest`) in user scope (`~/.nikrun` — no administrator or root rights required). The extension finds it there or on `PATH`; set `nikrun.cliPath` to use another `nik` binary. Running the install command again updates an older `nik`; with a `nik` that is too old, the Language Status says so:
    - **Windows (PowerShell):** `irm https://nikrun.dev/install.ps1 | iex`
    - **Linux & macOS:** `curl -fsSL https://nikrun.dev/install.sh | bash`
-2. **Install a Free Pascal SDK** (or let **Nikrun for VS Code** prompt to install the pinned SDK automatically when opening a project):
+2. **Install a Free Pascal compiler** (or let **Nikrun for VS Code** prompt to install the pinned compiler automatically when opening a project):
    ```bash
    nik sdk install 3.2.4
    ```
@@ -98,8 +98,8 @@ vscode/
 │   ├── projectRoot.ts                 # Which `nik.yaml` of the workspace is the active project
 │   ├── projectTracker.ts              # Active project: follows editor, manifests & folders, context keys
 │   ├── refreshQueue.ts                # Serialized Test Explorer refreshes
-│   ├── sdkSelection.ts                # SDK picker & uninstall/update arg builders for Language Status & Sidebar
-│   ├── sidebarModel.ts                # Pure tree-node models for the Projects, Dependencies & SDKs views
+│   ├── sdkSelection.ts                # Compiler picker & SDK component uninstall/update arg builders for Language Status & Sidebar
+│   ├── sidebarModel.ts                # Pure tree-node models for the Projects, Dependencies & SDK views
 │   ├── sidebarViews.ts                # `NikSidebarController` & tree providers for the Nikrun Activity Bar views
 │   ├── statusBar.ts                   # Native VS Code Language Status integration (`nik.yaml` FPC & active profile)
 │   ├── taskProvider.ts                # `nik build` / `nik test` task provider
@@ -141,7 +141,7 @@ vscode/
    .\build.ps1
    ```
 3. Open this repository (or the parent `nikrun.code-workspace`) in VS Code and press **`F5`** (*Run Nikrun for VS Code Extension*) to launch an Extension Development Host window.
-4. Run the Extension Host tests: they start a real VS Code with its own user data on a generated workspace (two projects, a user `tasks.json`) and check activation, commands, the `nik` tasks, `Ctrl+Shift+B` and the diagnostics of `nik lsp`. They build with the `nik` on `PATH` (or `NIKRUN_NIK_EXE`), which needs the Free Pascal 3.3.1 SDK (`NIKRUN_TEST_FPC` picks another version). `NIKRUN_VSCODE_EXE` runs an installed VS Code instead of downloading one into `.vscode-test`:
+4. Run the Extension Host tests: they start a real VS Code with its own user data on a generated workspace (two projects, a user `tasks.json`) and check activation, commands, the `nik` tasks, `Ctrl+Shift+B` and the diagnostics of `nik lsp`. They build with the `nik` on `PATH` (or `NIKRUN_NIK_EXE`), which needs the Free Pascal 3.3.1 compiler (`NIKRUN_TEST_FPC` picks another version). `NIKRUN_VSCODE_EXE` runs an installed VS Code instead of downloading one into `.vscode-test`:
    ```powershell
    $env:NIKRUN_VSCODE_EXE = "$env:LOCALAPPDATAProgramsMicrosoft VS CodeCode.exe"
    npm run integration

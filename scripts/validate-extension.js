@@ -81,8 +81,8 @@ assert.ok(
 const nikrunViews = pkg.contributes?.views?.nikrun ?? [];
 assert.deepStrictEqual(
   nikrunViews.map((v) => v.id),
-  ['nikrun.projectsView', 'nikrun.dependenciesView', 'nikrun.sdksView'],
-  'package.json contributes.views.nikrun must declare projectsView, dependenciesView and sdksView'
+  ['nikrun.projectsView', 'nikrun.dependenciesView', 'nikrun.sdkView'],
+  'package.json contributes.views.nikrun must declare projectsView, dependenciesView and sdkView'
 );
 for (const view of nikrunViews) {
   assert.strictEqual(view.when, 'nikrun.hasManifest', `View '${view.id}' must be gated by nikrun.hasManifest`);

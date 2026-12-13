@@ -1,13 +1,13 @@
 /**
- * Pure tree-node models for the Nikrun Activity Bar views (`Projects`, `Dependencies`, `SDKs`),
+ * Pure tree-node models for the Nikrun Activity Bar views (`Projects`, `Dependencies`, `SDK`),
  * kept free of the `vscode` API so every branch can be unit-tested in Node.js.
  */
 
 import type {
+  InstalledCompilerItem,
   InstalledCrossToolsItem,
-  InstalledSdkItem,
   InstalledSysrootItem,
-  InstalledTargetPackItem,
+  InstalledTargetUnitsItem,
   PackageItem,
   SdkListResponse
 } from './cli';
@@ -23,12 +23,12 @@ import {
 } from './manifestInfo';
 import { Project, projectLocation, projectName } from './projectRoot';
 import {
+  compilerUninstallArgs,
+  compilerUpdateArgs,
   crossToolsUninstallArgs,
   formatShortCommit,
-  sdkUninstallArgs,
-  sdkUpdateArgs,
   sysrootUninstallArgs,
-  targetPackUninstallArgs
+  targetUnitsUninstallArgs
 } from './sdkSelection';
 
 export interface SidebarCommand {
@@ -59,8 +59,8 @@ export interface SidebarNode {
   readonly manifestPath?: string;
   readonly profile?: string;
   readonly packageItem?: PackageItem;
-  readonly sdkItem?: InstalledSdkItem;
-  readonly targetPack?: InstalledTargetPackItem;
+  readonly compiler?: InstalledCompilerItem;
+  readonly targetUnits?: InstalledTargetUnitsItem;
   readonly crossTools?: InstalledCrossToolsItem;
   readonly sysroot?: InstalledSysrootItem;
   readonly revealPath?: string;
@@ -85,7 +85,7 @@ export interface DependenciesTreeInput {
   readonly lockPath?: string | null;
 }
 
-export interface SdksTreeInput {
+export interface SdkTreeInput {
   readonly nikMissing: boolean;
   readonly sdkList?: SdkListResponse;
   readonly error?: string;
@@ -285,14 +285,14 @@ function buildProjectChildren(
       label: `FPC ${fpcVersion} not installed`,
       description: targetTriplet,
       tooltip: cross
-        ? `Install Free Pascal ${fpcVersion} for ${targetTriplet} into ~/.nikrun`
-        : `Install Free Pascal ${fpcVersion} into ~/.nikrun`,
+        ? `Install Free Pascal ${fpcVersion} for ${targetTriplet} into ~/.nikrun/sdk`
+        : `Install Free Pascal ${fpcVersion} into ~/.nikrun/sdk`,
       icon: 'warning',
       iconColor: 'problemsWarningIcon.foreground',
       collapsible: 'none',
       command: {
         command: 'nikrun.installSdk',
-        title: 'Install SDK',
+        title: 'Install Compiler',
         arguments: cross ? [fpcVersion, targetTriplet] : [fpcVersion]
       }
     });
@@ -301,7 +301,7 @@ function buildProjectChildren(
       id: `${project.key}:toolchain`,
       label: `FPC ${fpcVersion}`,
       description: `${targetTriplet} · ${sdkShortCommit(sdkId) ?? sdkId}`,
-      tooltip: `SDK: \`${sdkId}\`\n\nTarget: \`${targetTriplet}\``,
+      tooltip: `Compiler: \`${sdkId}\`\n\nTarget: \`${targetTriplet}\``,
       icon: 'tools',
       collapsible: 'none',
       command: { command: 'nikrun.openManifest', title: 'Open nik.yaml', arguments: [project.manifestPath] }
@@ -537,46 +537,46 @@ export function buildDependenciesTree(input: DependenciesTreeInput): SidebarNode
   return nodes;
 }
 
-function sdkTooltip(sdk: InstalledSdkItem): string {
+function compilerTooltip(compiler: InstalledCompilerItem): string {
   const lines = [
-    `**${sdk.id}**`,
-    `FPC: \`${sdk.fpc.version}\``,
-    `Host: \`${sdk.host.triplet}\``,
-    `Commit: \`${formatShortCommit(sdk.git.commit)}\``
+    `**${compiler.id}**`,
+    `FPC: \`${compiler.fpc.version}\``,
+    `Host: \`${compiler.host.triplet}\``,
+    `Commit: \`${formatShortCommit(compiler.git.commit)}\``
   ];
-  if (sdk.updateAvailable && sdk.latestCommit) {
-    lines.push(`Update available: \`${formatShortCommit(sdk.latestCommit)}\``);
+  if (compiler.updateAvailable && compiler.latestCommit) {
+    lines.push(`Update available: \`${formatShortCommit(compiler.latestCommit)}\``);
   }
-  if (sdk.crossCpus && sdk.crossCpus.length > 0) {
-    lines.push(`Cross CPUs: ${sdk.crossCpus.join(', ')}`);
+  if (compiler.crossCpus && compiler.crossCpus.length > 0) {
+    lines.push(`Cross CPUs: ${compiler.crossCpus.join(', ')}`);
   }
-  const size = formatByteSize(sdk.sizeBytes);
+  const size = formatByteSize(compiler.sizeBytes);
   if (size) {
     lines.push(`Size: ${size}`);
   }
-  if (sdk.builtAtUtc) {
-    lines.push(`Built: ${sdk.builtAtUtc}`);
+  if (compiler.builtAtUtc) {
+    lines.push(`Built: ${compiler.builtAtUtc}`);
   }
-  lines.push(`Path: \`${sdk.installPath}\``);
+  lines.push(`Path: \`${compiler.installPath}\``);
   return lines.join('\n\n');
 }
 
-function buildTargetPackNode(pack: InstalledTargetPackItem): SidebarNode {
-  const size = formatByteSize(pack.sizeBytes);
-  const desc = [formatShortCommit(pack.git.commit), size].filter((s) => s.length > 0).join(' · ');
+function buildTargetUnitsNode(units: InstalledTargetUnitsItem): SidebarNode {
+  const size = formatByteSize(units.sizeBytes);
+  const desc = [formatShortCommit(units.git.commit), size].filter((s) => s.length > 0).join(' · ');
   return {
-    id: `target-pack:${pack.id}`,
-    label: `FPC ${pack.fpc.version} (${pack.target.triplet})`,
+    id: `target-units:${units.id}`,
+    label: `FPC ${units.fpc.version} (${units.target.triplet})`,
     description: desc,
-    tooltip: `**${pack.id}**\n\nTarget: \`${pack.target.triplet}\`\n\nPath: \`${pack.installPath}\``,
+    tooltip: `**${units.id}**\n\nTarget: \`${units.target.triplet}\`\n\nPath: \`${units.installPath}\``,
     icon: 'globe',
     collapsible: 'none',
-    contextValue: 'nikrun.targetPack',
-    targetPack: pack,
-    revealPath: pack.installPath,
+    contextValue: 'nikrun.targetUnits',
+    targetUnits: units,
+    revealPath: units.installPath,
     uninstallSpec: {
-      label: `Target pack FPC ${pack.fpc.version} (${pack.target.triplet})`,
-      args: targetPackUninstallArgs(pack.fpc.version, pack.target.triplet)
+      label: `Target Units FPC ${units.fpc.version} (${units.target.triplet})`,
+      args: targetUnitsUninstallArgs(units.fpc.version, units.target.triplet)
     }
   };
 }
@@ -586,7 +586,7 @@ function buildCrossToolsNode(tools: InstalledCrossToolsItem): SidebarNode {
   const desc = [tools.version, size].filter((s) => s.length > 0).join(' · ');
   return {
     id: `cross-tools:${tools.id}`,
-    label: `${tools.targetOs} cross-tools`,
+    label: `${tools.targetOs} Cross-Tools`,
     description: desc,
     tooltip: `**${tools.id}**\n\nHost: \`${tools.host.triplet}\`\n\nTargets: ${tools.targets.join(', ')}\n\nPath: \`${tools.installPath}\``,
     icon: 'wrench',
@@ -595,7 +595,7 @@ function buildCrossToolsNode(tools: InstalledCrossToolsItem): SidebarNode {
     crossTools: tools,
     revealPath: tools.installPath,
     uninstallSpec: {
-      label: `${tools.targetOs} cross-tools (${tools.host.triplet})`,
+      label: `${tools.targetOs} Cross-Tools (${tools.host.triplet})`,
       args: crossToolsUninstallArgs(tools.targetOs, tools.host)
     }
   };
@@ -621,16 +621,16 @@ function buildSysrootNode(sysroot: InstalledSysrootItem): SidebarNode {
   };
 }
 
-/** Builds the SDKs tree for the Nikrun sidebar. */
-export function buildSdksTree(input: SdksTreeInput): SidebarNode[] {
+/** Builds the SDK tree for the Nikrun sidebar. */
+export function buildSdkTree(input: SdkTreeInput): SidebarNode[] {
   if (input.nikMissing) {
-    return [missingCliNode('sdks:nik-missing')];
+    return [missingCliNode('sdk:nik-missing')];
   }
   if (input.error !== undefined) {
     return [
       {
-        id: 'sdks:error',
-        label: 'Failed to list SDKs',
+        id: 'sdk:error',
+        label: 'Failed to list SDK components',
         description: input.error,
         tooltip: input.error,
         icon: 'error',
@@ -645,31 +645,31 @@ export function buildSdksTree(input: SdksTreeInput): SidebarNode[] {
   if (resolved?.fpcVersion && (!resolved.sdkInstalled || !resolved.sdkId)) {
     const cross = resolved.targetTriplet !== resolved.hostTriplet;
     nodes.push({
-      id: 'sdks:missing-required',
+      id: 'sdk:missing-required',
       label: `FPC ${resolved.fpcVersion} not installed`,
       description: `required by ${input.activeManifest!.name} (${resolved.targetTriplet})`,
       tooltip: `Click to install Free Pascal ${resolved.fpcVersion} (${resolved.targetTriplet})`,
       icon: 'warning',
       iconColor: 'problemsWarningIcon.foreground',
       collapsible: 'none',
-      contextValue: 'nikrun.sdk.missing',
+      contextValue: 'nikrun.compiler.missing',
       command: {
         command: 'nikrun.installSdk',
-        title: 'Install SDK',
+        title: 'Install Compiler',
         arguments: cross ? [resolved.fpcVersion, resolved.targetTriplet] : [resolved.fpcVersion]
       }
     });
   }
 
-  const sdks = [...(input.sdkList?.sdks ?? [])].sort(
+  const compilers = [...(input.sdkList?.compilers ?? [])].sort(
     (a, b) => b.fpc.version.localeCompare(a.fpc.version) || a.host.triplet.localeCompare(b.host.triplet)
   );
-  for (const sdk of sdks) {
-    const isActive = resolved?.sdkId === sdk.id;
-    const hasUpdate = sdk.updateAvailable === true;
+  for (const compiler of compilers) {
+    const isActive = resolved?.sdkId === compiler.id;
+    const hasUpdate = compiler.updateAvailable === true;
     const description = [
-      sdk.host.triplet,
-      formatShortCommit(sdk.git.commit),
+      compiler.host.triplet,
+      formatShortCommit(compiler.git.commit),
       isActive ? 'active' : undefined,
       hasUpdate ? 'update available' : undefined
     ]
@@ -677,45 +677,45 @@ export function buildSdksTree(input: SdksTreeInput): SidebarNode[] {
       .join(' · ');
 
     nodes.push({
-      id: `sdk:${sdk.id}`,
-      label: `FPC ${sdk.fpc.version}`,
+      id: `compiler:${compiler.id}`,
+      label: `FPC ${compiler.fpc.version}`,
       description,
-      tooltip: sdkTooltip(sdk),
+      tooltip: compilerTooltip(compiler),
       icon: hasUpdate ? 'arrow-circle-up' : isActive ? 'pass-filled' : 'tools',
       iconColor: hasUpdate ? 'charts.yellow' : isActive ? 'charts.green' : undefined,
       collapsible: 'none',
-      contextValue: hasUpdate ? 'nikrun.sdk.update' : 'nikrun.sdk',
-      sdkItem: sdk,
-      revealPath: sdk.installPath,
+      contextValue: hasUpdate ? 'nikrun.compiler.update' : 'nikrun.compiler',
+      compiler,
+      revealPath: compiler.installPath,
       updateSpec: hasUpdate
         ? {
-            label: `sdk update ${sdk.fpc.version}`,
-            args: sdkUpdateArgs(sdk.fpc.version, sdk.host)
+            label: `sdk update ${compiler.fpc.version}`,
+            args: compilerUpdateArgs(compiler.fpc.version, compiler.host)
           }
         : undefined,
       uninstallSpec: {
-        label: `FPC ${sdk.fpc.version} (${sdk.host.triplet})`,
-        args: sdkUninstallArgs(sdk.fpc.version, sdk.host)
+        label: `Compiler FPC ${compiler.fpc.version} (${compiler.host.triplet})`,
+        args: compilerUninstallArgs(compiler.fpc.version, compiler.host)
       }
     });
   }
 
-  const targets = input.sdkList?.targets ?? [];
-  if (targets.length > 0) {
+  const targetUnits = input.sdkList?.targetUnits ?? [];
+  if (targetUnits.length > 0) {
     nodes.push({
-      id: 'sdks:group:targets',
-      label: 'Target Packs',
-      description: String(targets.length),
+      id: 'sdk:group:target-units',
+      label: 'Target Units',
+      description: String(targetUnits.length),
       icon: 'globe',
       collapsible: 'collapsed',
-      children: targets.map(buildTargetPackNode)
+      children: targetUnits.map(buildTargetUnitsNode)
     });
   }
 
   const crossTools = input.sdkList?.crossTools ?? [];
   if (crossTools.length > 0) {
     nodes.push({
-      id: 'sdks:group:cross-tools',
+      id: 'sdk:group:cross-tools',
       label: 'Cross-Tools',
       description: String(crossTools.length),
       icon: 'wrench',
@@ -727,7 +727,7 @@ export function buildSdksTree(input: SdksTreeInput): SidebarNode[] {
   const sysroots = input.sdkList?.sysroots ?? [];
   if (sysroots.length > 0) {
     nodes.push({
-      id: 'sdks:group:sysroots',
+      id: 'sdk:group:sysroots',
       label: 'Sysroots',
       description: String(sysroots.length),
       icon: 'library',

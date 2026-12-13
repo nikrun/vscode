@@ -4,7 +4,7 @@
 //
 // VS Code: NIKRUN_VSCODE_EXE (the Code executable) if set, else the stable build that
 // @vscode/test-electron downloads into .vscode-test. nik: NIKRUN_NIK_EXE if set, else the one on
-// PATH; it needs the Free Pascal SDK of `toolchain.fpc` below (it builds the generated project).
+// PATH; it needs the Free Pascal compiler of `toolchain.fpc` below (it builds the generated project).
 // The run uses its own user data and extensions folders and a user tasks.json of its own.
 const fs = require('fs');
 const os = require('os');

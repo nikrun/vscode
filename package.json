@@ -134,8 +134,8 @@
           "when": "nikrun.hasManifest"
         },
         {
-          "id": "nikrun.sdksView",
-          "name": "SDKs",
+          "id": "nikrun.sdkView",
+          "name": "SDK",
           "when": "nikrun.hasManifest"
         }
       ]
@@ -146,8 +146,8 @@
         "contents": "No dependencies declared in nik.yaml."
       },
       {
-        "view": "nikrun.sdksView",
-        "contents": "No Free Pascal SDK is installed in ~/.nikrun yet.\n[Install SDK](command:nikrun.installSdk)"
+        "view": "nikrun.sdkView",
+        "contents": "No Free Pascal compiler is installed in ~/.nikrun/sdk yet.\n[Install Compiler](command:nikrun.installSdk)"
       }
     ],
     "commands": [
@@ -161,12 +161,12 @@
       },
       {
         "command": "nikrun.installSdk",
-        "title": "Nikrun: Install Free Pascal SDK (nik sdk install)",
+        "title": "Nikrun: Install Free Pascal Compiler (nik sdk install)",
         "icon": "$(cloud-download)"
       },
       {
-        "command": "nikrun.updateSdks",
-        "title": "Nikrun: Update Installed SDKs (nik sdk update)",
+        "command": "nikrun.updateSdk",
+        "title": "Nikrun: Update Installed Compilers (nik sdk update)",
         "icon": "$(sync)"
       },
       {
@@ -252,7 +252,7 @@
       },
       {
         "command": "nikrun.updateSingleSdk",
-        "title": "Nikrun: Update SDK",
+        "title": "Nikrun: Update Compiler",
         "icon": "$(arrow-circle-up)"
       },
       {
@@ -378,17 +378,17 @@
         },
         {
           "command": "nikrun.installSdk",
-          "when": "view == nikrun.sdksView",
+          "when": "view == nikrun.sdkView",
           "group": "navigation@1"
         },
         {
-          "command": "nikrun.updateSdks",
-          "when": "view == nikrun.sdksView",
+          "command": "nikrun.updateSdk",
+          "when": "view == nikrun.sdkView",
           "group": "navigation@2"
         },
         {
           "command": "nikrun.refreshSidebar",
-          "when": "view == nikrun.sdksView",
+          "when": "view == nikrun.sdkView",
           "group": "navigation@3"
         }
       ],
@@ -445,27 +445,27 @@
         },
         {
           "command": "nikrun.updateSingleSdk",
-          "when": "view == nikrun.sdksView && viewItem == nikrun.sdk.update",
+          "when": "view == nikrun.sdkView && viewItem == nikrun.compiler.update",
           "group": "inline@1"
         },
         {
           "command": "nikrun.revealPath",
-          "when": "view == nikrun.sdksView && viewItem == nikrun.sdk.update",
+          "when": "view == nikrun.sdkView && viewItem == nikrun.compiler.update",
           "group": "1_actions"
         },
         {
           "command": "nikrun.uninstallSdk",
-          "when": "view == nikrun.sdksView && viewItem == nikrun.sdk.update",
+          "when": "view == nikrun.sdkView && viewItem == nikrun.compiler.update",
           "group": "2_danger"
         },
         {
           "command": "nikrun.revealPath",
-          "when": "view == nikrun.sdksView && viewItem =~ /^nikrun\\.(sdk|targetPack|crossTools|sysroot)$/",
+          "when": "view == nikrun.sdkView && viewItem =~ /^nikrun\\.(compiler|targetUnits|crossTools|sysroot)$/",
           "group": "inline@1"
         },
         {
           "command": "nikrun.uninstallSdk",
-          "when": "view == nikrun.sdksView && viewItem =~ /^nikrun\\.(sdk|targetPack|crossTools|sysroot)$/",
+          "when": "view == nikrun.sdkView && viewItem =~ /^nikrun\\.(compiler|targetUnits|crossTools|sysroot)$/",
           "group": "2_danger"
         }
       ]
@@ -761,7 +761,7 @@
         "nikrun.inlayHints.manifestHints": {
           "type": "boolean",
           "default": true,
-          "description": "Show SDK install status, `nik.lock` version, and local path inlay hints in `nik.yaml`."
+          "description": "Show compiler install status, `nik.lock` version, and local path inlay hints in `nik.yaml`."
         },
         "nikrun.trace.server": {
           "type": "string",

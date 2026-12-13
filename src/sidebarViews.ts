@@ -14,12 +14,12 @@ import { Project, projectKey } from './projectRoot';
 import {
   buildDependenciesTree,
   buildProjectsTree,
-  buildSdksTree,
+  buildSdkTree,
   SidebarCommand,
   SidebarNode
 } from './sidebarModel';
 
-export type SidebarRefreshScope = 'all' | 'activeProject' | 'projects' | 'dependencies' | 'sdks';
+export type SidebarRefreshScope = 'all' | 'activeProject' | 'projects' | 'dependencies' | 'sdk';
 
 interface WorkspaceManifestsSnapshot {
   readonly manifests: Record<string, RecursiveManifestEntry>;
@@ -97,11 +97,11 @@ function toVscodeCommand(cmd: SidebarCommand): vscode.Command {
   };
 }
 
-/** Coordinates the three Nikrun Activity Bar views (`Projects`, `Dependencies`, `SDKs`). */
+/** Coordinates the three Nikrun Activity Bar views (`Projects`, `Dependencies`, `SDK`). */
 export class NikSidebarController implements vscode.Disposable {
   private readonly projectsProvider: StaticTreeProvider;
   private readonly dependenciesProvider: StaticTreeProvider;
-  private readonly sdksProvider: StaticTreeProvider;
+  private readonly sdkProvider: StaticTreeProvider;
   private readonly disposables: vscode.Disposable[] = [];
   private manifestsCache: { signature: string; promise: Promise<WorkspaceManifestsSnapshot | undefined> } | undefined;
 
@@ -112,12 +112,12 @@ export class NikSidebarController implements vscode.Disposable {
   ) {
     this.projectsProvider = new StaticTreeProvider(() => this.loadProjectsRoot());
     this.dependenciesProvider = new StaticTreeProvider(() => this.loadDependenciesRoot());
-    this.sdksProvider = new StaticTreeProvider(() => this.loadSdksRoot());
+    this.sdkProvider = new StaticTreeProvider(() => this.loadSdkRoot());
 
     this.disposables.push(
       this.projectsProvider,
       this.dependenciesProvider,
-      this.sdksProvider,
+      this.sdkProvider,
       vscode.window.createTreeView('nikrun.projectsView', {
         treeDataProvider: this.projectsProvider,
         showCollapseAll: true
@@ -126,15 +126,15 @@ export class NikSidebarController implements vscode.Disposable {
         treeDataProvider: this.dependenciesProvider,
         showCollapseAll: true
       }),
-      vscode.window.createTreeView('nikrun.sdksView', {
-        treeDataProvider: this.sdksProvider,
+      vscode.window.createTreeView('nikrun.sdkView', {
+        treeDataProvider: this.sdkProvider,
         showCollapseAll: true
       })
     );
   }
 
   public refresh(scope: SidebarRefreshScope = 'all'): void {
-    if (scope === 'all' || scope === 'projects' || scope === 'sdks') {
+    if (scope === 'all' || scope === 'projects' || scope === 'sdk') {
       this.manifestsCache = undefined;
     }
     if (scope === 'all' || scope === 'activeProject' || scope === 'projects') {
@@ -143,8 +143,8 @@ export class NikSidebarController implements vscode.Disposable {
     if (scope === 'all' || scope === 'activeProject' || scope === 'dependencies') {
       this.dependenciesProvider.refresh();
     }
-    if (scope === 'all' || scope === 'activeProject' || scope === 'sdks') {
-      this.sdksProvider.refresh();
+    if (scope === 'all' || scope === 'activeProject' || scope === 'sdk') {
+      this.sdkProvider.refresh();
     }
   }
 
@@ -222,10 +222,10 @@ export class NikSidebarController implements vscode.Disposable {
     });
   }
 
-  private async loadSdksRoot(): Promise<SidebarNode[]> {
+  private async loadSdkRoot(): Promise<SidebarNode[]> {
     const nikExe = resolveNikExecutable();
     if (!nikExe) {
-      return buildSdksTree({ nikMissing: true });
+      return buildSdkTree({ nikMissing: true });
     }
     const active = this.activeProject();
     const [sdkResult, snapshot] = await Promise.all([
@@ -239,7 +239,7 @@ export class NikSidebarController implements vscode.Disposable {
       this.getWorkspaceManifests()
     ]);
     const activeEntry = active ? snapshot?.manifests[active.key] : undefined;
-    return buildSdksTree({
+    return buildSdkTree({
       nikMissing: false,
       sdkList: sdkResult.list,
       error: sdkResult.error,

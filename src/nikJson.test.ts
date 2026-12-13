@@ -4,8 +4,8 @@ import { errorMessage, NikCommandError, parseNikJson } from './nikJson';
 
 describe('parseNikJson', () => {
   it('returns the parsed response', () => {
-    const res = parseNikJson<{ sdks: string[] }>('  {"sdks":["a"]}\n', '', null, 'nik sdk list');
-    assert.deepEqual(res, { sdks: ['a'] });
+    const res = parseNikJson<{ compilers: string[] }>('  {"compilers":["a"]}\n', '', null, 'nik sdk list');
+    assert.deepEqual(res, { compilers: ['a'] });
   });
 
   it('keeps a response with success: true', () => {

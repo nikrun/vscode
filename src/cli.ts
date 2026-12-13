@@ -19,7 +19,7 @@ import {
   ProgressStreamEvent,
   splitNdjsonBuffer
 } from './progressStream';
-import { HostTarget, RemoteSdkEntry, sdkHostTarget } from './sdkSelection';
+import { HostTarget, RemoteCompilerEntry, sdkHostTarget } from './sdkSelection';
 
 export interface PlatformTriplet {
   os: string;
@@ -27,7 +27,7 @@ export interface PlatformTriplet {
   triplet: string;
 }
 
-export interface InstalledSdkItem {
+export interface InstalledCompilerItem {
   id: string;
   fpc: { version: string };
   git: { ref?: string; commit?: string | null };
@@ -40,7 +40,7 @@ export interface InstalledSdkItem {
   latestCommit?: string | null;
 }
 
-export interface InstalledTargetPackItem {
+export interface InstalledTargetUnitsItem {
   id: string;
   fpc: { version: string };
   git: { ref?: string; commit?: string | null };
@@ -72,7 +72,7 @@ export interface InstalledSysrootItem {
   sizeBytes?: number;
 }
 
-export interface RemoteSdkItem extends RemoteSdkEntry {
+export interface RemoteCompilerItem extends RemoteCompilerEntry {
   id: string;
   host: PlatformTriplet;
   sizeBytes: number;
@@ -82,8 +82,8 @@ export interface RemoteSdkItem extends RemoteSdkEntry {
 export interface SdkListResponse {
   nikrunHome: string;
   totalSizeBytes?: number;
-  sdks: InstalledSdkItem[];
-  targets?: InstalledTargetPackItem[];
+  compilers: InstalledCompilerItem[];
+  targetUnits?: InstalledTargetUnitsItem[];
   crossTools?: InstalledCrossToolsItem[];
   sysroots?: InstalledSysrootItem[];
 }
@@ -125,7 +125,7 @@ export interface InitProjectResponse {
 
 export interface RemoteSdkListResponse {
   releaseTag: string;
-  sdks: RemoteSdkItem[];
+  compilers: RemoteCompilerItem[];
 }
 
 function nikrunSetting(key: string): string {
@@ -341,7 +341,7 @@ export async function queryWorkspaceManifests(
   );
 }
 
-/** `nik sdk list --json`: installed SDKs, target packs, cross-tools and sysroots in `~/.nikrun`. */
+/** `nik sdk list --json`: installed SDK components (Compilers, Target Units, Cross-Tools, Sysroots) in `~/.nikrun/sdk`. */
 export function querySdkList(nikExe: string): Promise<SdkListResponse> {
   return execNikJson<SdkListResponse>(nikExe, ['sdk', 'list']);
 }

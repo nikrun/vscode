@@ -1,21 +1,21 @@
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  compilerUninstallArgs,
+  compilerUpdateArgs,
   crossToolsUninstallArgs,
   formatShortCommit,
   hostTriplets,
   pickHostRemoteEntry,
-  RemoteSdkEntry,
+  RemoteCompilerEntry,
   sdkHostTarget,
   sdkInstallArgs,
   sdkPickItem,
-  sdkUninstallArgs,
-  sdkUpdateArgs,
   sysrootUninstallArgs,
-  targetPackUninstallArgs
+  targetUnitsUninstallArgs
 } from './sdkSelection';
 
-function entry(triplet: string, commit: string, builtAtUtc: string, extra: Partial<RemoteSdkEntry> = {}): RemoteSdkEntry {
+function entry(triplet: string, commit: string, builtAtUtc: string, extra: Partial<RemoteCompilerEntry> = {}): RemoteCompilerEntry {
   return { fpc: { version: '3.2.2' }, host: { triplet }, git: { commit }, builtAtUtc, installed: false, ...extra };
 }
 
@@ -69,7 +69,7 @@ describe('sdkHostTarget', () => {
   });
 
   it('uses the CPU of the nik binary on macOS and Linux, as nik does', () => {
-    // VS Code under Rosetta reports x64; a native nik installs aarch64 SDKs.
+    // VS Code under Rosetta reports x64; a native nik installs aarch64 compilers.
     assert.deepEqual(sdkHostTarget({ platform: 'darwin', arch: 'x64', env: {}, nikVersion: { os: 'darwin', cpu: 'aarch64' } }), {
       os: 'darwin',
       cpu: 'aarch64'
@@ -210,8 +210,8 @@ describe('sdkInstallArgs', () => {
 
 describe('SDK maintenance args', () => {
   it('builds update and uninstall arguments with optional host flags', () => {
-    assert.deepEqual(sdkUpdateArgs('3.3.1'), ['update', '3.3.1']);
-    assert.deepEqual(sdkUpdateArgs('3.2.2', { os: 'win64', cpu: 'x86_64' }), [
+    assert.deepEqual(compilerUpdateArgs('3.3.1'), ['update', '3.3.1']);
+    assert.deepEqual(compilerUpdateArgs('3.2.2', { os: 'win64', cpu: 'x86_64' }), [
       'update',
       '3.2.2',
       '--os',
@@ -219,9 +219,9 @@ describe('SDK maintenance args', () => {
       '--arch',
       'x86_64'
     ]);
-    assert.deepEqual(sdkUninstallArgs('3.3.1'), ['uninstall', '3.3.1']);
-    assert.deepEqual(sdkUninstallArgs('3.3.1', { os: '', cpu: 'aarch64' }), ['uninstall', '3.3.1']);
-    assert.deepEqual(sdkUninstallArgs('3.3.1', { os: 'linux', cpu: 'aarch64' }), [
+    assert.deepEqual(compilerUninstallArgs('3.3.1'), ['uninstall', '3.3.1']);
+    assert.deepEqual(compilerUninstallArgs('3.3.1', { os: '', cpu: 'aarch64' }), ['uninstall', '3.3.1']);
+    assert.deepEqual(compilerUninstallArgs('3.3.1', { os: 'linux', cpu: 'aarch64' }), [
       'uninstall',
       '3.3.1',
       '--os',
@@ -231,8 +231,8 @@ describe('SDK maintenance args', () => {
     ]);
   });
 
-  it('builds target pack, cross-tools and sysroot uninstall arguments', () => {
-    assert.deepEqual(targetPackUninstallArgs('3.3.1', 'x86_64-linux'), ['uninstall', '3.3.1', '--target', 'x86_64-linux']);
+  it('builds Target Units, Cross-Tools and Sysroot uninstall arguments', () => {
+    assert.deepEqual(targetUnitsUninstallArgs('3.3.1', 'x86_64-linux'), ['uninstall', '3.3.1', '--target', 'x86_64-linux']);
     assert.deepEqual(crossToolsUninstallArgs('linux'), ['uninstall', '--tools', 'linux']);
     assert.deepEqual(crossToolsUninstallArgs('linux', { os: 'win64', cpu: 'aarch64' }), [
       'uninstall',
