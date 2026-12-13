@@ -1,6 +1,6 @@
 <p align="left">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://nikrun.dev/brand/nikrun-lockup-dark-mono.png">
+    <source media="(prefers-color-scheme: dark)" srcset="https://nikrun.dev/brand/nikrun-lockup-dark.png">
     <img alt="Nikrun" src="https://nikrun.dev/brand/nikrun-lockup-light.png" height="52">
   </picture>
 </p>
