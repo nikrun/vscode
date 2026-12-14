@@ -7,6 +7,7 @@ import {
   ManifestExcludeGlob,
   ManifestFileNames,
   ManifestGlob,
+  ManifestLanguageId,
   Project,
   projectInFolder,
   projectKey,
@@ -32,6 +33,7 @@ function manifestsOf(projects: Project[]): string[] {
 
 describe('manifest globs', () => {
   it('search the names nik reads and leave out package, tool and repository folders', () => {
+    assert.equal(ManifestLanguageId, 'nik-yaml');
     assert.deepEqual(ManifestFileNames, ['nik.yaml', 'nik.yml']);
     assert.equal(ManifestGlob, '**/{nik.yaml,nik.yml}');
     assert.deepEqual(IgnoredDirNames, ['.nik', 'node_modules', '.git']);

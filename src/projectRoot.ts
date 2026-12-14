@@ -22,6 +22,9 @@ import { posix, win32 } from 'path';
 /** The path functions of one platform (`path.posix` or `path.win32`). */
 type PlatformPath = typeof posix;
 
+/** VS Code language identifier contributed for `nik.yaml` and `nik.yml` so external YAML extensions do not duplicate `nik lsp`. */
+export const ManifestLanguageId = 'nik-yaml';
+
 /** The manifest names `nik` looks for in a directory, in its order of preference. */
 export const ManifestFileNames: readonly string[] = ['nik.yaml', 'nik.yml'];
 

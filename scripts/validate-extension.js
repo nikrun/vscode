@@ -7,7 +7,9 @@ const rootDir = path.resolve(__dirname, '..');
 const jsonAssets = [
   'package.json',
   'language-configuration.json',
-  'syntaxes/objectpascal.tmLanguage.json'
+  'manifest-language-configuration.json',
+  'syntaxes/objectpascal.tmLanguage.json',
+  'syntaxes/nik-yaml.tmLanguage.json'
 ];
 
 for (const rel of jsonAssets) {
@@ -279,10 +281,40 @@ assert.deepStrictEqual(
 console.log('[PASS] Verified objectpascal semanticTokenScopes keyword mapping');
 
 // `nik lsp` is the only source of nik.yaml diagnostics, hover and completion; a bundled JSON
-// schema would add a second, diverging set of diagnostics through the YAML extension.
+// schema would add a second, diverging set of diagnostics through the YAML extension, and
+// nik.yaml / nik.yml get their own language id (`nik-yaml`) so third-party YAML extensions do not
+// attach via `# yaml-language-server: $schema=...` and duplicate hover, completion or diagnostics.
 assert.ok(!('yamlValidation' in (pkg.contributes ?? {})), 'package.json must not contribute yamlValidation for nik.yaml');
 assert.ok(!fs.existsSync(path.join(rootDir, 'schemas')), 'schemas/ must not exist: nik lsp validates nik.yaml');
-console.log('[PASS] Verified nik.yaml is left to nik lsp (no bundled JSON schema)');
+const manifestLang = (pkg.contributes?.languages ?? []).find((l) => l.id === projectRoot.ManifestLanguageId);
+assert.ok(manifestLang, `package.json contributes.languages must declare '${projectRoot.ManifestLanguageId}'`);
+assert.deepStrictEqual(
+  manifestLang.filenames,
+  projectRoot.ManifestFileNames,
+  `Language '${projectRoot.ManifestLanguageId}' filenames must match projectRoot.ManifestFileNames`
+);
+assert.strictEqual(
+  manifestLang.configuration,
+  './manifest-language-configuration.json',
+  `Language '${projectRoot.ManifestLanguageId}' must use ./manifest-language-configuration.json`
+);
+assert.ok(
+  (pkg.activationEvents ?? []).includes(`onLanguage:${projectRoot.ManifestLanguageId}`),
+  `activationEvents must include 'onLanguage:${projectRoot.ManifestLanguageId}'`
+);
+const manifestGrammar = (pkg.contributes?.grammars ?? []).find((g) => g.language === projectRoot.ManifestLanguageId);
+assert.ok(manifestGrammar, `package.json contributes.grammars must declare '${projectRoot.ManifestLanguageId}'`);
+assert.strictEqual(manifestGrammar.scopeName, 'source.yaml.nikrun');
+const manifestGrammarJson = JSON.parse(fs.readFileSync(path.join(rootDir, manifestGrammar.path), 'utf8'));
+assert.ok(
+  Array.isArray(manifestGrammarJson.patterns) && manifestGrammarJson.patterns.some((p) => p.include === 'source.yaml'),
+  `${manifestGrammar.path} must include built-in 'source.yaml'`
+);
+const manifestDefaults = pkg.contributes?.configurationDefaults?.[`[${projectRoot.ManifestLanguageId}]`];
+assert.ok(manifestDefaults, `package.json contributes.configurationDefaults must configure '[${projectRoot.ManifestLanguageId}]'`);
+assert.strictEqual(manifestDefaults['editor.insertSpaces'], true, `[${projectRoot.ManifestLanguageId}] must default editor.insertSpaces to true`);
+assert.strictEqual(manifestDefaults['editor.tabSize'], 2, `[${projectRoot.ManifestLanguageId}] must default editor.tabSize to 2`);
+console.log('[PASS] Verified nik.yaml uses dedicated nik-yaml language and is left to nik lsp (no bundled JSON schema)');
 
 // Profiles, Free Pascal version, target and SDK come from `nik manifest --json`, which resolves
 // nik.yaml like `nik build`; the extension reads no file contents itself (heuristics went wrong).

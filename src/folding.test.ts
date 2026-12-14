@@ -366,3 +366,44 @@ describe('folding markers', () => {
     });
   }
 });
+
+describe('manifest language configuration', () => {
+  function loadManifestConfig(): {
+    comments: { lineComment: string };
+    folding: { offSide: boolean };
+    indentationRules: { increaseIndentPattern: string; decreaseIndentPattern: string };
+  } {
+    const file = path.join(__dirname, '..', 'manifest-language-configuration.json');
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  }
+
+  it('uses # line comments and off-side YAML folding', () => {
+    const cfg = loadManifestConfig();
+    assert.equal(cfg.comments.lineComment, '#');
+    assert.equal(cfg.folding.offSide, true);
+  });
+
+  it('increases indent after mapping headers and bare sequence dashes, not scalar values or comments', () => {
+    const increase = new RegExp(loadManifestConfig().indentationRules.increaseIndentPattern);
+    for (const line of ['program:', '  build:', '  includePaths: # search paths', '  -', '  targets: &base']) {
+      assert.equal(increase.test(line), true, `expected indent increase after '${line}'`);
+    }
+    for (const line of [
+      '# yaml-language-server: $schema=https://nikrun.dev/schemas/nik-v1.schema.json',
+      '  # commentedKey:',
+      '  name: mormot-miniwebapp',
+      '  repository: "https://github.com/nikrun/examples"',
+      '    - src',
+      '  fpc: 3.3.1'
+    ]) {
+      assert.equal(increase.test(line), false, `expected no indent increase after '${line}'`);
+    }
+  });
+
+  it('matches long manifest lines without backtracking', () => {
+    const increase = new RegExp(loadManifestConfig().indentationRules.increaseIndentPattern);
+    const started = Date.now();
+    increase.test('  ' + 'a'.repeat(5000) + ' # ' + ':'.repeat(5000));
+    assert.ok(Date.now() - started < 1000, 'manifest indentation regex took longer than a second');
+  });
+});

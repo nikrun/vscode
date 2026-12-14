@@ -322,6 +322,27 @@ const checks: [string, () => Promise<void>][] = [
     }
   ],
   [
+    'assigns nik.yaml its own nik-yaml language and serves a single hover from nik lsp',
+    async () => {
+      const editor = await open('nik.yaml');
+      assert.equal(editor.document.languageId, 'nik-yaml');
+      const entryLine = editor.document
+        .getText()
+        .split(/\r?\n/)
+        .findIndex((line) => /^\s*entry:/.test(line));
+      assert.ok(entryLine >= 0, 'nik.yaml has an entry: line');
+      const hovers = await waitFor('hover on entry: in nik.yaml', async () => {
+        const found = await vscode.commands.executeCommand<vscode.Hover[]>(
+          'vscode.executeHoverProvider',
+          editor.document.uri,
+          new vscode.Position(entryLine, 3)
+        );
+        return found && found.length > 0 ? found : undefined;
+      });
+      assert.equal(hovers.length, 1, 'only nik lsp provides hover on nik.yaml');
+    }
+  ],
+  [
     'shows the compiler diagnostics of nik lsp for a file of the subfolder project',
     async () => {
       const editor = await open('example/hello/src/broken.pas');

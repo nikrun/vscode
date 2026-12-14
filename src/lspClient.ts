@@ -19,7 +19,7 @@ import { InactiveRegionsNotification } from './inactiveRegions';
 import { InlayHintOptions, normalizeInlayHintOptions } from './inlayHints';
 import { LspClientId } from './lspSettings';
 import { nikLspArgs } from './nikArgs';
-import { Project } from './projectRoot';
+import { ManifestLanguageId, Project } from './projectRoot';
 import { Version } from './version';
 
 export interface NikLspCallbacks {
@@ -182,6 +182,7 @@ export class NikLspManager implements vscode.Disposable {
       documentSelector: [
         { scheme: 'file', language: 'objectpascal' },
         { scheme: 'untitled', language: 'objectpascal' },
+        { scheme: 'file', language: ManifestLanguageId },
         { scheme: 'file', pattern: '**/nik.yaml' },
         { scheme: 'file', pattern: '**/nik.yml' }
       ],

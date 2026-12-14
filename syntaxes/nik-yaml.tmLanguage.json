@@ -1,0 +1,9 @@
+{
+  "name": "Nikrun Manifest",
+  "scopeName": "source.yaml.nikrun",
+  "patterns": [
+    {
+      "include": "source.yaml"
+    }
+  ]
+}

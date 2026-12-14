@@ -46,6 +46,7 @@
     "workspaceContains:**/nik.yaml",
     "workspaceContains:**/nik.yml",
     "onLanguage:objectpascal",
+    "onLanguage:nik-yaml",
     "onDebugDynamicConfigurations:nik",
     "onDebugResolve:nik"
   ],
@@ -92,6 +93,22 @@
           "dark": "./images/file-icon-dark.svg"
         },
         "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "nik-yaml",
+        "aliases": [
+          "Nikrun Manifest",
+          "nik.yaml"
+        ],
+        "filenames": [
+          "nik.yaml",
+          "nik.yml"
+        ],
+        "icon": {
+          "light": "./images/file-icon-light.svg",
+          "dark": "./images/file-icon-dark.svg"
+        },
+        "configuration": "./manifest-language-configuration.json"
       }
     ],
     "grammars": [
@@ -99,8 +116,20 @@
         "language": "objectpascal",
         "scopeName": "source.pascal.nikrun",
         "path": "./syntaxes/objectpascal.tmLanguage.json"
+      },
+      {
+        "language": "nik-yaml",
+        "scopeName": "source.yaml.nikrun",
+        "path": "./syntaxes/nik-yaml.tmLanguage.json"
       }
     ],
+    "configurationDefaults": {
+      "[nik-yaml]": {
+        "editor.insertSpaces": true,
+        "editor.tabSize": 2,
+        "editor.autoIndent": "advanced"
+      }
+    },
     "semanticTokenScopes": [
       {
         "language": "objectpascal",

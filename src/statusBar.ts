@@ -1,10 +1,11 @@
 import * as vscode from 'vscode';
 import { getActiveProfile, queryManifest, resolveNikExecutable } from './cli';
 import { queryToolchainStatus, StatusCommand, ToolchainStatus } from './manifestInfo';
-import { Project, projectLocation } from './projectRoot';
+import { ManifestLanguageId, Project, projectLocation } from './projectRoot';
 
 const NIKRUN_LANGUAGE_SELECTOR: vscode.DocumentSelector = [
   { language: 'objectpascal' },
+  { language: ManifestLanguageId },
   { pattern: '**/nik.yaml' },
   { pattern: '**/nik.yml' },
   { pattern: '**/nik.lock' }

@@ -29,7 +29,7 @@ function findNik() {
 }
 
 function manifest(name) {
-  return `program:\n  name: ${name}\n  entry: src/${name}.pas\n  toolchain:\n    fpc: ${fpc}\n`;
+  return `# yaml-language-server: $schema=https://nikrun.dev/schemas/nik-v1.schema.json\nprogram:\n  name: ${name}\n  entry: src/${name}.pas\n  toolchain:\n    fpc: ${fpc}\n`;
 }
 
 function program(name) {

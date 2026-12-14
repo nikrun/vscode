@@ -10,7 +10,7 @@
 
 - **Terminology:** Follow the binding rules in `../AGENTS.md` and `../internal-notes/messaging.md` when present locally. In short: **Nikrun** (prose, no backticks) = the ecosystem, `nik` (lowercase, backticks) = the CLI binary; keep technical identifiers (`~/.nikrun`, `NIKRUN_HOME`, `nik.yaml`, `nikrun.vscode`) in exact lowercase.
 - **Thin IDE Client over `nik` CLI:** Keep compiler, manifest, SDK, and semantic analysis logic inside the `nik` CLI (`nik lsp`, `nik build`, `nik sdk --json`, `nik init --json`) so terminal workflows, CI, AI agents, and editors share one deterministic source of truth.
-- **No Bundled `nik.yaml` Schema:** `nik lsp` validates `nik.yaml` and provides its hover and completion from the CLI's own reader. Do not add a JSON schema or `yamlValidation` contribution; it would diverge from the CLI and add a second source of diagnostics.
+- **No Bundled `nik.yaml` Schema & Dedicated `nik-yaml` Language:** `nik lsp` validates `nik.yaml` and provides its hover and completion from the CLI's own reader. `nik.yaml` and `nik.yml` use the dedicated `nik-yaml` language ID (inheriting built-in `source.yaml` syntax highlighting) so external YAML extensions do not attach via `# yaml-language-server: $schema=...` and duplicate hover, completion, or diagnostics. Do not add a JSON schema or `yamlValidation` contribution.
 - **Single-Source Diagnostics:** When `nikrun.lsp.enabled` is active (default), `nik lsp` owns the VS Code Problems panel; task executions must not register competing problem matchers that leave stale duplicate markers.
 
 ---
