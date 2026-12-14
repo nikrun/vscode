@@ -19,7 +19,7 @@ import {
   ProgressStreamEvent,
   splitNdjsonBuffer
 } from './progressStream';
-import { HostTarget, RemoteCompilerEntry, sdkHostTarget } from './sdkSelection';
+import { HostTarget, RemoteCompilerEntry, SdkChannel, sdkHostTarget } from './sdkSelection';
 
 export interface PlatformTriplet {
   os: string;
@@ -29,6 +29,7 @@ export interface PlatformTriplet {
 
 export interface InstalledCompilerItem {
   id: string;
+  channel: SdkChannel;
   fpc: { version: string };
   git: { ref?: string; commit?: string | null };
   host: PlatformTriplet;
@@ -42,6 +43,7 @@ export interface InstalledCompilerItem {
 
 export interface InstalledTargetUnitsItem {
   id: string;
+  channel: SdkChannel;
   fpc: { version: string };
   git: { ref?: string; commit?: string | null };
   target: PlatformTriplet;

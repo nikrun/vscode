@@ -59,6 +59,7 @@ function pkg(overrides: Partial<PackageItem> = {}): PackageItem {
 function compiler(overrides: Partial<InstalledCompilerItem> = {}): InstalledCompilerItem {
   return {
     id: 'nikrun-fpc-sdk-3.3.1-2e31804e-aarch64-win64',
+    channel: 'insider',
     fpc: { version: '3.3.1' },
     git: { ref: 'main', commit: '2e31804e0f5c7f675265a655e4c5b0c26ba9d94d' },
     host: { os: 'win64', cpu: 'aarch64', triplet: 'aarch64-win64' },
@@ -476,6 +477,7 @@ describe('buildSdkTree', () => {
       compilers: [
         compiler({
           id: 'nikrun-fpc-sdk-3.2.2-0d122c49-x86_64-win64',
+          channel: 'stable',
           fpc: { version: '3.2.2' },
           git: { ref: 'release_3_2_2', commit: '0d122c49534b' },
           host: { os: 'win64', cpu: 'x86_64', triplet: 'x86_64-win64' },
@@ -498,6 +500,7 @@ describe('buildSdkTree', () => {
       targetUnits: [
         {
           id: 'target-3.3.1-x86_64-linux',
+          channel: 'insider',
           fpc: { version: '3.3.1' },
           git: { commit: '11223344' },
           target: { os: 'linux', cpu: 'x86_64', triplet: 'x86_64-linux' },
@@ -542,19 +545,25 @@ describe('buildSdkTree', () => {
 
     // Sorted: 3.3.1 aarch64-win64, 3.3.1 x86_64-linux, 3.2.2 x86_64-win64
     assert.equal(nodes[1].label, 'FPC 3.3.1');
+    assert.ok(nodes[1].description?.startsWith('insider · aarch64-win64'));
+    assert.ok(nodes[1].tooltip?.includes('Channel: `insider`'));
     assert.equal(nodes[1].icon, 'tools');
     assert.equal(nodes[1].contextValue, 'nikrun.compiler');
     assert.equal(nodes[1].uninstallSpec?.label, 'FPC 3.3.1 SDK (aarch64-win64)');
     assert.equal(nodes[2].label, 'FPC 3.3.1');
     assert.equal(nodes[3].contextValue, 'nikrun.compiler.update');
     assert.equal(nodes[3].icon, 'arrow-circle-up');
+    assert.ok(nodes[3].description?.startsWith('stable · x86_64-win64'));
     assert.ok(nodes[3].description?.includes('update available'));
+    assert.ok(nodes[3].tooltip?.includes('Channel: `stable`'));
     assert.ok(nodes[3].tooltip?.includes('Update available: `ffeeddcc`'));
     assert.ok(nodes[3].tooltip?.includes('Cross CPUs: aarch64'));
     assert.deepEqual(nodes[3].updateSpec?.args, ['update', '3.2.2', '--os', 'win64', '--arch', 'x86_64']);
 
     assert.equal(nodes[4].label, 'Target Units');
     assert.equal(nodes[4].children?.[0].contextValue, 'nikrun.targetUnits');
+    assert.equal(nodes[4].children?.[0].description, 'insider · 11223344 · 1.0 MB');
+    assert.ok(nodes[4].children?.[0].tooltip?.includes('Channel: `insider`'));
     assert.deepEqual(nodes[4].children?.[0].uninstallSpec?.args, ['uninstall', '3.3.1', '--target', 'x86_64-linux']);
 
     assert.equal(nodes[5].label, 'Cross-Tools');

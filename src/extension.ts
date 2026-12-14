@@ -26,7 +26,7 @@ import { errorMessage } from './nikJson';
 import { runNikProgressOperation } from './operationRunner';
 import { folderName, ManifestFileNames, ManifestGlob, Project, projectName } from './projectRoot';
 import { ProjectTracker } from './projectTracker';
-import { hostTriplets, sdkInstallArgs, SdkPickItem, sdkPickItem } from './sdkSelection';
+import { compareSdkPickItems, hostTriplets, sdkInstallArgs, SdkPickItem, sdkPickItem } from './sdkSelection';
 import { SidebarNode } from './sidebarModel';
 import { NikSidebarController } from './sidebarViews';
 import { NikStatusBar } from './statusBar';
@@ -111,7 +111,8 @@ async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string,
     const uniqueVersions = Array.from(new Set(remote.compilers.map((s) => s.fpc.version)));
     const items = uniqueVersions
       .map((ver) => sdkPickItem(remote.compilers, ver, host))
-      .filter((item): item is SdkPickItem => item !== undefined);
+      .filter((item): item is SdkPickItem => item !== undefined)
+      .sort(compareSdkPickItems);
     if (items.length === 0) {
       void vscode.window.showWarningMessage(`Nikrun: No Free Pascal SDK is available for ${hostTarget}.`);
       return;

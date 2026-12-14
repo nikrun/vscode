@@ -541,6 +541,7 @@ function compilerTooltip(compiler: InstalledCompilerItem): string {
   const lines = [
     `**${compiler.id}**`,
     `FPC: \`${compiler.fpc.version}\``,
+    `Channel: \`${compiler.channel}\``,
     `Host: \`${compiler.host.triplet}\``,
     `Commit: \`${formatShortCommit(compiler.git.commit)}\``
   ];
@@ -563,12 +564,12 @@ function compilerTooltip(compiler: InstalledCompilerItem): string {
 
 function buildTargetUnitsNode(units: InstalledTargetUnitsItem): SidebarNode {
   const size = formatByteSize(units.sizeBytes);
-  const desc = [formatShortCommit(units.git.commit), size].filter((s) => s.length > 0).join(' · ');
+  const desc = [units.channel, formatShortCommit(units.git.commit), size].filter((s) => s.length > 0).join(' · ');
   return {
     id: `target-units:${units.id}`,
     label: `FPC ${units.fpc.version} (${units.target.triplet})`,
     description: desc,
-    tooltip: `**${units.id}**\n\nTarget: \`${units.target.triplet}\`\n\nPath: \`${units.installPath}\``,
+    tooltip: `**${units.id}**\n\nChannel: \`${units.channel}\`\n\nTarget: \`${units.target.triplet}\`\n\nPath: \`${units.installPath}\``,
     icon: 'globe',
     collapsible: 'none',
     contextValue: 'nikrun.targetUnits',
@@ -668,6 +669,7 @@ export function buildSdkTree(input: SdkTreeInput): SidebarNode[] {
     const isActive = resolved?.sdkId === compiler.id;
     const hasUpdate = compiler.updateAvailable === true;
     const description = [
+      compiler.channel,
       compiler.host.triplet,
       formatShortCommit(compiler.git.commit),
       isActive ? 'active' : undefined,

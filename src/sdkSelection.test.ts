@@ -1,6 +1,7 @@
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  compareSdkPickItems,
   compilerUninstallArgs,
   compilerUpdateArgs,
   crossToolsUninstallArgs,
@@ -16,7 +17,7 @@ import {
 } from './sdkSelection';
 
 function entry(triplet: string, commit: string, builtAtUtc: string, extra: Partial<RemoteCompilerEntry> = {}): RemoteCompilerEntry {
-  return { fpc: { version: '3.2.2' }, host: { triplet }, git: { commit }, builtAtUtc, installed: false, ...extra };
+  return { channel: 'stable', fpc: { version: '3.2.2' }, host: { triplet }, git: { commit }, builtAtUtc, installed: false, ...extra };
 }
 
 describe('formatShortCommit', () => {
@@ -145,31 +146,35 @@ describe('sdkPickItem', () => {
     });
     assert.deepEqual(sdkPickItem([olderBuild, installedNewest], '3.2.2', host), {
       label: '$(check) FPC 3.2.2',
-      description: 'Installed, newest build (bbbbbbbb)',
+      description: 'stable · Installed, newest build (bbbbbbbb)',
       detail: 'nik sdk install 3.2.2',
       version: '3.2.2',
+      channel: 'stable',
       subcommand: 'install'
     });
 
     const newer = entry('x86_64-linux', 'cccccccccc', '2026-06-01', {
+      channel: 'insider',
+      fpc: { version: '3.3.1' },
       installed: true,
       updateAvailable: true,
       installedCommit: 'bbbbbbbbbb'
     });
-    assert.deepEqual(sdkPickItem([olderBuild, newer], '3.2.2', host), {
-      label: '$(sync) FPC 3.2.2',
-      description: 'Newer build available (bbbbbbbb → cccccccc)',
-      detail: 'nik sdk update 3.2.2',
-      version: '3.2.2',
+    assert.deepEqual(sdkPickItem([olderBuild, newer], '3.3.1', host), {
+      label: '$(sync) FPC 3.3.1',
+      description: 'insider · Newer build available (bbbbbbbb → cccccccc)',
+      detail: 'nik sdk update 3.3.1',
+      version: '3.3.1',
+      channel: 'insider',
       subcommand: 'update'
     });
   });
 
   it('shows the installed commit, or the commit of the build when nik names none', () => {
     const noInstalledCommit = entry('x86_64-linux', 'dddddddddd', '2026-05-01', { installed: true, installedCommit: null });
-    assert.equal(sdkPickItem([noInstalledCommit], '3.2.2', host)?.description, 'Installed, newest build (dddddddd)');
+    assert.equal(sdkPickItem([noInstalledCommit], '3.2.2', host)?.description, 'stable · Installed, newest build (dddddddd)');
     const noCommits = entry('x86_64-linux', '', '2026-05-01', { installed: true, updateAvailable: true });
-    assert.equal(sdkPickItem([noCommits], '3.2.2', host)?.description, 'Newer build available (unknown → unknown)');
+    assert.equal(sdkPickItem([noCommits], '3.2.2', host)?.description, 'stable · Newer build available (unknown → unknown)');
   });
 
   it('offers the host build of a version that is installed only for another target', () => {
@@ -177,12 +182,36 @@ describe('sdkPickItem', () => {
     const own = entry('x86_64-linux', 'ffffffffff', '2026-05-01');
     assert.deepEqual(sdkPickItem([cross, own], '3.2.2', host), {
       label: '$(cloud-download) FPC 3.2.2',
-      description: 'Download & Install (ffffffff)',
+      description: 'stable · Download & Install (ffffffff)',
       detail: 'nik sdk install 3.2.2',
       version: '3.2.2',
+      channel: 'stable',
       subcommand: 'install'
     });
-    assert.equal(sdkPickItem([{ ...own, git: { commit: undefined } }], '3.2.2', host)?.description, 'Download & Install');
+    assert.equal(sdkPickItem([{ ...own, git: { commit: undefined } }], '3.2.2', host)?.description, 'stable · Download & Install');
+  });
+
+  it('orders stable releases newest-first ahead of insider builds newest-first', () => {
+    const entries: RemoteCompilerEntry[] = [
+      entry('x86_64-linux', 'a', '2026-01-01', { channel: 'stable', fpc: { version: '3.2.2' } }),
+      entry('x86_64-linux', 'b', '2026-06-01', { channel: 'insider', fpc: { version: '3.2.5' } }),
+      entry('x86_64-linux', 'c', '2026-06-02', { channel: 'insider', fpc: { version: '3.3.1' } }),
+      entry('x86_64-linux', 'd', '2026-05-01', { channel: 'stable', fpc: { version: '3.2.4' } })
+    ];
+    const items = ['3.2.2', '3.2.5', '3.3.1', '3.2.4']
+      .map((ver) => sdkPickItem(entries, ver, host)!)
+      .sort(compareSdkPickItems);
+    assert.deepEqual(
+      items.map((i) => `${i.version}:${i.channel}`),
+      ['3.2.4:stable', '3.2.2:stable', '3.3.1:insider', '3.2.5:insider']
+    );
+    assert.equal(compareSdkPickItems(items[0], items[0]), 0);
+    assert.ok(
+      compareSdkPickItems(
+        { ...items[0], version: '3.2.rc2' },
+        { ...items[0], version: '3.2.rc1' }
+      ) < 0
+    );
   });
 
   it('offers nothing for a version without a build for the host', () => {

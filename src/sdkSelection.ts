@@ -9,6 +9,9 @@
  * same way: from the Windows environment, else from `nik version --json`.
  */
 
+/** Release channel of a prebuilt Free Pascal SDK component. */
+export type SdkChannel = 'stable' | 'insider';
+
 /** A target in the names `nik` uses: os `win64`/`darwin`/`linux`, cpu `x86_64`/`aarch64`. */
 export interface HostTarget {
   readonly os: string;
@@ -17,6 +20,7 @@ export interface HostTarget {
 
 /** The fields of a `nik sdk list --remote --json` compiler entry the selection reads. */
 export interface RemoteCompilerEntry {
+  channel: SdkChannel;
   fpc: { version: string };
   host: { triplet: string };
   git: { commit?: string | null };
@@ -44,6 +48,7 @@ export interface SdkPickItem {
   description: string;
   detail: string;
   version: string;
+  channel: SdkChannel;
   subcommand: 'install' | 'update';
 }
 
@@ -186,26 +191,53 @@ export function sdkPickItem(entries: readonly RemoteCompilerEntry[], version: st
   if (entry.installed && entry.updateAvailable) {
     return {
       label: `$(sync) FPC ${version}`,
-      description: `Newer build available (${formatShortCommit(entry.installedCommit)} → ${formatShortCommit(entry.git.commit)})`,
+      description: `${entry.channel} · Newer build available (${formatShortCommit(entry.installedCommit)} → ${formatShortCommit(entry.git.commit)})`,
       detail: `nik sdk update ${version}`,
       version,
+      channel: entry.channel,
       subcommand: 'update'
     };
   }
   if (entry.installed) {
     return {
       label: `$(check) FPC ${version}`,
-      description: `Installed, newest build (${formatShortCommit(entry.installedCommit ?? entry.git.commit)})`,
+      description: `${entry.channel} · Installed, newest build (${formatShortCommit(entry.installedCommit ?? entry.git.commit)})`,
       detail: `nik sdk install ${version}`,
       version,
+      channel: entry.channel,
       subcommand: 'install'
     };
   }
   return {
     label: `$(cloud-download) FPC ${version}`,
-    description: entry.git.commit ? `Download & Install (${formatShortCommit(entry.git.commit)})` : 'Download & Install',
+    description: entry.git.commit
+      ? `${entry.channel} · Download & Install (${formatShortCommit(entry.git.commit)})`
+      : `${entry.channel} · Download & Install`,
     detail: `nik sdk install ${version}`,
     version,
+    channel: entry.channel,
     subcommand: 'install'
   };
+}
+
+function compareVersionsDesc(verA: string, verB: string): number {
+  const partsA = verA.split('.').map((p) => Number.parseInt(p, 10));
+  const partsB = verB.split('.').map((p) => Number.parseInt(p, 10));
+  const len = Math.max(partsA.length, partsB.length);
+  for (let i = 0; i < len; i++) {
+    const a = Number.isFinite(partsA[i]) ? partsA[i] : 0;
+    const b = Number.isFinite(partsB[i]) ? partsB[i] : 0;
+    if (a !== b) {
+      return b - a;
+    }
+  }
+  return verB.localeCompare(verA);
+}
+
+/** Orders SDK picker items with `stable` releases first (newest version first), followed by `insider` builds. */
+export function compareSdkPickItems(a: SdkPickItem, b: SdkPickItem): number {
+  if (a.channel !== b.channel) {
+    return a.channel === 'stable' ? -1 : 1;
+  }
+  return compareVersionsDesc(a.version, b.version);
 }
