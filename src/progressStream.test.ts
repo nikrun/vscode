@@ -200,7 +200,7 @@ describe('progressStream', () => {
         success: true,
         compilers: [{ id: 'fpc-3.3.1' }]
       }),
-      'Installed Compiler: fpc-3.3.1.'
+      'Installed SDK: fpc-3.3.1.'
     );
     assert.equal(
       summarizeDoneMessage('sdk-install', {
@@ -210,7 +210,7 @@ describe('progressStream', () => {
         targetUnits: [{ id: 't1' }],
         crossTools: [{ id: 'ct1' }]
       }),
-      'Installed Compiler: fpc-3.3.1 (+2 SDK component(s)).'
+      'Installed SDK: fpc-3.3.1 (+2 SDK component(s)).'
     );
     assert.equal(
       summarizeDoneMessage('sdk-install', {
@@ -229,7 +229,7 @@ describe('progressStream', () => {
         updatedCount: 1,
         upToDateCount: 2
       }),
-      'Updated 1 compiler(s) (2 already up to date).'
+      'Updated 1 SDK(s) (2 already up to date).'
     );
     assert.equal(
       summarizeDoneMessage('sdk-update', {
@@ -238,9 +238,9 @@ describe('progressStream', () => {
         updatedCount: 0,
         upToDateCount: 2
       }),
-      'All 2 installed compiler(s) are already up to date.'
+      'All 2 installed SDK(s) are already up to date.'
     );
-    assert.equal(summarizeDoneMessage('sdk-update'), 'No installed compilers matched for update.');
+    assert.equal(summarizeDoneMessage('sdk-update'), 'No installed SDKs matched for update.');
 
     assert.equal(
       summarizeDoneMessage('pkg-fetch', { event: 'done', success: true, packages: [], lockUpdated: false }),

@@ -174,6 +174,7 @@ describe('buildProjectsTree', () => {
 
     assert.equal(children[1].label, 'FPC 3.3.1');
     assert.equal(children[1].description, 'aarch64-win64 · 2e31804e');
+    assert.equal(children[1].tooltip, 'SDK: `nikrun-fpc-sdk-3.3.1-2e31804e-aarch64-win64`\n\nTarget: `aarch64-win64`');
     assert.deepEqual(children[1].command?.arguments, [example.manifestPath]);
     assert.equal(children[2].label, 'Entry');
     assert.equal(children[2].description, 'src/main.pas');
@@ -261,6 +262,8 @@ describe('buildProjectsTree', () => {
     });
     assert.equal(unknownKind[0].icon, 'folder-active');
     assert.equal(unknownKind[0].children?.[1].label, 'FPC 3.3.1 not installed');
+    assert.equal(unknownKind[0].children?.[1].tooltip, 'Install Free Pascal 3.3.1 SDK');
+    assert.equal(unknownKind[0].children?.[1].command?.title, 'Install SDK');
     assert.deepEqual(unknownKind[0].children?.[1].command?.arguments, ['3.3.1']);
 
     const crossMissing = buildProjectsTree({
@@ -273,6 +276,8 @@ describe('buildProjectsTree', () => {
       nikMissing: false,
       workspaceFolderCount: 1
     });
+    assert.equal(crossMissing[0].children?.[1].tooltip, 'Install Free Pascal 3.3.1 SDK for x86_64-linux');
+    assert.equal(crossMissing[0].children?.[1].command?.title, 'Install SDK');
     assert.deepEqual(crossMissing[0].children?.[1].command?.arguments, ['3.3.1', 'x86_64-linux']);
   });
 
@@ -531,12 +536,15 @@ describe('buildSdkTree', () => {
 
     assert.equal(nodes[0].id, 'sdk:missing-required');
     assert.equal(nodes[0].contextValue, 'nikrun.compiler.missing');
+    assert.equal(nodes[0].tooltip, 'Click to install Free Pascal 3.3.1 SDK (x86_64-linux)');
+    assert.equal(nodes[0].command?.title, 'Install SDK');
     assert.deepEqual(nodes[0].command?.arguments, ['3.3.1', 'x86_64-linux']);
 
     // Sorted: 3.3.1 aarch64-win64, 3.3.1 x86_64-linux, 3.2.2 x86_64-win64
     assert.equal(nodes[1].label, 'FPC 3.3.1');
     assert.equal(nodes[1].icon, 'tools');
     assert.equal(nodes[1].contextValue, 'nikrun.compiler');
+    assert.equal(nodes[1].uninstallSpec?.label, 'FPC 3.3.1 SDK (aarch64-win64)');
     assert.equal(nodes[2].label, 'FPC 3.3.1');
     assert.equal(nodes[3].contextValue, 'nikrun.compiler.update');
     assert.equal(nodes[3].icon, 'arrow-circle-up');

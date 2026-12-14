@@ -115,7 +115,7 @@ function missingCliNode(id: string): SidebarNode {
     id,
     label: 'Nikrun CLI (nik) not found',
     description: 'Configure nikrun.cliPath',
-    tooltip: 'Install nik into ~/.nikrun/bin or configure `nikrun.cliPath` in VS Code settings.',
+    tooltip: 'Install the nik CLI or configure `nikrun.cliPath` in VS Code settings.',
     icon: 'error',
     iconColor: 'problemsErrorIcon.foreground',
     collapsible: 'none',
@@ -285,14 +285,14 @@ function buildProjectChildren(
       label: `FPC ${fpcVersion} not installed`,
       description: targetTriplet,
       tooltip: cross
-        ? `Install Free Pascal ${fpcVersion} for ${targetTriplet} into ~/.nikrun/sdk`
-        : `Install Free Pascal ${fpcVersion} into ~/.nikrun/sdk`,
+        ? `Install Free Pascal ${fpcVersion} SDK for ${targetTriplet}`
+        : `Install Free Pascal ${fpcVersion} SDK`,
       icon: 'warning',
       iconColor: 'problemsWarningIcon.foreground',
       collapsible: 'none',
       command: {
         command: 'nikrun.installSdk',
-        title: 'Install Compiler',
+        title: 'Install SDK',
         arguments: cross ? [fpcVersion, targetTriplet] : [fpcVersion]
       }
     });
@@ -301,7 +301,7 @@ function buildProjectChildren(
       id: `${project.key}:toolchain`,
       label: `FPC ${fpcVersion}`,
       description: `${targetTriplet} · ${sdkShortCommit(sdkId) ?? sdkId}`,
-      tooltip: `Compiler: \`${sdkId}\`\n\nTarget: \`${targetTriplet}\``,
+      tooltip: `SDK: \`${sdkId}\`\n\nTarget: \`${targetTriplet}\``,
       icon: 'tools',
       collapsible: 'none',
       command: { command: 'nikrun.openManifest', title: 'Open nik.yaml', arguments: [project.manifestPath] }
@@ -648,14 +648,14 @@ export function buildSdkTree(input: SdkTreeInput): SidebarNode[] {
       id: 'sdk:missing-required',
       label: `FPC ${resolved.fpcVersion} not installed`,
       description: `required by ${input.activeManifest!.name} (${resolved.targetTriplet})`,
-      tooltip: `Click to install Free Pascal ${resolved.fpcVersion} (${resolved.targetTriplet})`,
+      tooltip: `Click to install Free Pascal ${resolved.fpcVersion} SDK (${resolved.targetTriplet})`,
       icon: 'warning',
       iconColor: 'problemsWarningIcon.foreground',
       collapsible: 'none',
       contextValue: 'nikrun.compiler.missing',
       command: {
         command: 'nikrun.installSdk',
-        title: 'Install Compiler',
+        title: 'Install SDK',
         arguments: cross ? [resolved.fpcVersion, resolved.targetTriplet] : [resolved.fpcVersion]
       }
     });
@@ -694,7 +694,7 @@ export function buildSdkTree(input: SdkTreeInput): SidebarNode[] {
           }
         : undefined,
       uninstallSpec: {
-        label: `Compiler FPC ${compiler.fpc.version} (${compiler.host.triplet})`,
+        label: `FPC ${compiler.fpc.version} SDK (${compiler.host.triplet})`,
         args: compilerUninstallArgs(compiler.fpc.version, compiler.host)
       }
     });

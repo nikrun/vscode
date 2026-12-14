@@ -86,7 +86,7 @@ export class NikStatusBar implements vscode.Disposable {
       this.toolchainItem.busy = false;
       this.toolchainItem.severity = vscode.LanguageStatusSeverity.Error;
       this.toolchainItem.text = 'Nikrun CLI (nik) not found';
-      this.toolchainItem.detail = 'Install nik into ~/.nikrun/bin or configure nikrun.cliPath';
+      this.toolchainItem.detail = 'Install the nik CLI or configure nikrun.cliPath';
       this.toolchainItem.command = {
         title: 'Open Settings',
         command: 'workbench.action.openSettings',

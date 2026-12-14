@@ -58,7 +58,7 @@ async function restartOrStartLsp(): Promise<boolean> {
 
 async function promptMissingCli(): Promise<void> {
   const action = await vscode.window.showWarningMessage(
-    'Nikrun (`nik`) executable was not found. Configure `nikrun.cliPath` or install Nikrun into `~/.nikrun/bin`.',
+    'Nikrun (`nik`) executable was not found. Install the `nik` CLI or configure `nikrun.cliPath`.',
     'Open Settings'
   );
   if (action === 'Open Settings') {
@@ -84,8 +84,8 @@ async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string,
       nikExe,
       subArgs: ['sdk', ...sdkInstallArgs(ver, target)],
       title: target
-        ? `Nikrun: Installing Free Pascal ${ver} SDK components (${target})`
-        : `Nikrun: Installing Free Pascal ${ver} compiler`,
+        ? `Nikrun: Installing Free Pascal ${ver} SDK (${target})`
+        : `Nikrun: Installing Free Pascal ${ver} SDK`,
       commandKind: 'sdk-install',
       log: (line) => lspManager?.log(line),
       showOutput: () => lspManager?.showOutput(),
@@ -98,7 +98,7 @@ async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string,
     const [remote, host] = await vscode.window.withProgress(
       {
         location: vscode.ProgressLocation.Notification,
-        title: 'Nikrun: Fetching available prebuilt Free Pascal compilers...'
+        title: 'Nikrun: Fetching available Free Pascal SDKs...'
       },
       () =>
         Promise.all([
@@ -113,12 +113,12 @@ async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string,
       .map((ver) => sdkPickItem(remote.compilers, ver, host))
       .filter((item): item is SdkPickItem => item !== undefined);
     if (items.length === 0) {
-      void vscode.window.showWarningMessage(`Nikrun: No prebuilt Free Pascal compiler is available for ${hostTarget}.`);
+      void vscode.window.showWarningMessage(`Nikrun: No Free Pascal SDK is available for ${hostTarget}.`);
       return;
     }
 
     const picked = await vscode.window.showQuickPick(items, {
-      placeHolder: `Select a prebuilt Free Pascal compiler for ${hostTarget} to install or update in ~/.nikrun/sdk`
+      placeHolder: `Select a Free Pascal SDK for ${hostTarget} to install or update`
     });
     if (!picked) {
       return;
@@ -129,8 +129,8 @@ async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string,
       subArgs: ['sdk', picked.subcommand, picked.version],
       title:
         picked.subcommand === 'update'
-          ? `Nikrun: Updating Free Pascal ${picked.version} compiler`
-          : `Nikrun: Installing Free Pascal ${picked.version} compiler`,
+          ? `Nikrun: Updating Free Pascal ${picked.version} SDK`
+          : `Nikrun: Installing Free Pascal ${picked.version} SDK`,
       commandKind: picked.subcommand === 'update' ? 'sdk-update' : 'sdk-install',
       log: (line) => lspManager?.log(line),
       showOutput: () => lspManager?.showOutput(),
@@ -159,7 +159,7 @@ async function runUpdateInstalledCompilers(): Promise<void> {
   await runNikProgressOperation({
     nikExe,
     subArgs: ['sdk', 'update'],
-    title: 'Nikrun: Updating installed Free Pascal compilers',
+    title: 'Nikrun: Updating installed Free Pascal SDKs',
     commandKind: 'sdk-update',
     log: (line) => lspManager?.log(line),
     showOutput: () => lspManager?.showOutput(),
@@ -312,7 +312,7 @@ async function runUpdateSingleSdk(arg?: unknown): Promise<void> {
   await runNikProgressOperation({
     nikExe,
     subArgs: ['sdk', ...spec.args],
-    title: compilerVer ? `Nikrun: Updating Free Pascal ${compilerVer} compiler` : `Nikrun: ${spec.label}`,
+    title: compilerVer ? `Nikrun: Updating Free Pascal ${compilerVer} SDK` : `Nikrun: ${spec.label}`,
     commandKind: 'sdk-update',
     log: (line) => lspManager?.log(line),
     showOutput: () => lspManager?.showOutput(),
@@ -579,10 +579,10 @@ async function checkInitialOnboarding(): Promise<void> {
     const local = await execNikJson<SdkListResponse>(nikExe, ['sdk', 'list']);
     if (local.compilers.length === 0) {
       const choice = await vscode.window.showInformationMessage(
-        'Nikrun: No Free Pascal compiler is installed in ~/.nikrun/sdk yet. Would you like to install one now?',
-        'Install Compiler'
+        'Nikrun: No Free Pascal SDK (compiler, units, and RTL sources) is installed yet. Would you like to install one now?',
+        'Install SDK'
       );
-      if (choice === 'Install Compiler') {
+      if (choice === 'Install SDK') {
         await promptInstallSdkFlow(nikExe);
       }
     }

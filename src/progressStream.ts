@@ -264,10 +264,10 @@ export function summarizeDoneMessage(
         arrayLength(done?.crossTools) +
         arrayLength(done?.sysroots);
       if (ids.length > 0 && extras > 0) {
-        return `Installed Compiler: ${ids.join(', ')} (+${extras} SDK component(s)).`;
+        return `Installed SDK: ${ids.join(', ')} (+${extras} SDK component(s)).`;
       }
       if (ids.length > 0) {
-        return `Installed Compiler: ${ids.join(', ')}.`;
+        return `Installed SDK: ${ids.join(', ')}.`;
       }
       if (extras > 0) {
         return `Installed ${extras} SDK component(s).`;
@@ -278,12 +278,12 @@ export function summarizeDoneMessage(
       const updated = typeof done?.updatedCount === 'number' ? done.updatedCount : 0;
       const upToDate = typeof done?.upToDateCount === 'number' ? done.upToDateCount : 0;
       if (updated > 0) {
-        return `Updated ${updated} compiler(s) (${upToDate} already up to date).`;
+        return `Updated ${updated} SDK(s) (${upToDate} already up to date).`;
       }
       if (upToDate > 0) {
-        return `All ${upToDate} installed compiler(s) are already up to date.`;
+        return `All ${upToDate} installed SDK(s) are already up to date.`;
       }
-      return 'No installed compilers matched for update.';
+      return 'No installed SDKs matched for update.';
     }
     case 'pkg-fetch': {
       const count = arrayLength(done?.packages);

@@ -173,6 +173,8 @@ describe('toolchainStatus', () => {
     assert.equal(status.text, 'FPC 3.2.2 not installed');
     assert.equal(status.detail, 'Required by nik.yaml for nik lsp (aarch64-win64)');
     assert.equal(status.command.command, 'nikrun.installSdk');
+    assert.equal(status.command.title, 'Install SDK');
+    assert.equal(status.command.tooltip, 'Install Free Pascal 3.2.2 SDK');
     assert.deepEqual(status.command.arguments, ['3.2.2']);
     assert.equal(status.sdkMissing, true);
   });
@@ -180,7 +182,8 @@ describe('toolchainStatus', () => {
   it('offers to install the SDK of a cross target for that target', () => {
     const status = toolchainStatus(info({ sdkInstalled: false, sdkId: null, targetTriplet: 'x86_64-linux' }));
     assert.equal(status.detail, 'Required by nik.yaml for nik lsp (x86_64-linux)');
-    assert.equal(status.command.tooltip, 'Install Free Pascal 3.2.2 for x86_64-linux into ~/.nikrun/sdk');
+    assert.equal(status.command.title, 'Install SDK');
+    assert.equal(status.command.tooltip, 'Install Free Pascal 3.2.2 SDK for x86_64-linux');
     assert.deepEqual(status.command.arguments, ['3.2.2', 'x86_64-linux']);
   });
 

@@ -7,7 +7,7 @@ import { Project, providedTaskTargets, ProvidedTaskTarget, taskDirectory } from 
 export type ProjectLookup = (folder?: string) => Project | undefined;
 
 const MissingNikMessage =
-  'Nikrun: the nik CLI was not found. Install Nikrun into ~/.nikrun/bin or set nikrun.cliPath, then run the task again.';
+  'Nikrun: the nik CLI was not found. Install the nik CLI or set nikrun.cliPath, then run the task again.';
 
 /** A task execution that only prints `message` in the task terminal and fails with exit code 1. */
 function failingExecution(message: string): vscode.CustomExecution {

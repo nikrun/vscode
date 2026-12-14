@@ -147,7 +147,7 @@
       },
       {
         "view": "nikrun.sdkView",
-        "contents": "No Free Pascal compiler is installed in ~/.nikrun/sdk yet.\n[Install Compiler](command:nikrun.installSdk)"
+        "contents": "No Free Pascal SDK (compiler, units, and RTL sources) is installed yet.\n[Install SDK](command:nikrun.installSdk)"
       }
     ],
     "commands": [
@@ -161,12 +161,12 @@
       },
       {
         "command": "nikrun.installSdk",
-        "title": "Nikrun: Install Free Pascal Compiler (nik sdk install)",
+        "title": "Nikrun: Install Free Pascal SDK (nik sdk install)",
         "icon": "$(cloud-download)"
       },
       {
         "command": "nikrun.updateSdk",
-        "title": "Nikrun: Update Installed Compilers (nik sdk update)",
+        "title": "Nikrun: Update Installed SDKs (nik sdk update)",
         "icon": "$(sync)"
       },
       {
@@ -252,7 +252,7 @@
       },
       {
         "command": "nikrun.updateSingleSdk",
-        "title": "Nikrun: Update Compiler",
+        "title": "Nikrun: Update SDK",
         "icon": "$(arrow-circle-up)"
       },
       {
@@ -761,7 +761,7 @@
         "nikrun.inlayHints.manifestHints": {
           "type": "boolean",
           "default": true,
-          "description": "Show compiler install status, `nik.lock` version, and local path inlay hints in `nik.yaml`."
+          "description": "Show SDK install status, `nik.lock` version, and local path inlay hints in `nik.yaml`."
         },
         "nikrun.trace.server": {
           "type": "string",

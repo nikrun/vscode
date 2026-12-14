@@ -122,7 +122,7 @@ export class NikLspManager implements vscode.Disposable {
     const nikExe = resolveNikExecutable();
     if (!nikExe) {
       this.outputChannel.appendLine(
-        '[Nikrun] Could not locate `nik` executable. Configure `nikrun.cliPath` or install Nikrun into `~/.nikrun/bin`.'
+        '[Nikrun] Could not locate `nik` executable. Install the `nik` CLI or configure `nikrun.cliPath`.'
       );
       return false;
     }
@@ -135,7 +135,7 @@ export class NikLspManager implements vscode.Disposable {
         `[Nikrun] Pre-flight check failed for '${nikExe} lsp --help':\n${preflight.detail}`
       );
       const choice = await vscode.window.showWarningMessage(
-        `Nikrun: The resolved CLI binary (${nikExe}) does not support 'nik lsp' (likely an older build). Update ~/.nikrun/bin/nik or configure 'nikrun.cliPath'.`,
+        `Nikrun: The resolved CLI binary (${nikExe}) does not support 'nik lsp' (likely an older build). Update the nik CLI or configure 'nikrun.cliPath'.`,
         'Configure cliPath',
         'Show Output'
       );

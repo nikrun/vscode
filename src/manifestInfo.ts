@@ -175,10 +175,10 @@ export function toolchainStatus(info: ManifestInfo): ToolchainStatus {
       detail: `Required by nik.yaml for nik lsp (${targetTriplet})`,
       command: {
         command: 'nikrun.installSdk',
-        title: 'Install Compiler',
+        title: 'Install SDK',
         tooltip: cross
-          ? `Install Free Pascal ${fpcVersion} for ${targetTriplet} into ~/.nikrun/sdk`
-          : `Install Free Pascal ${fpcVersion} into ~/.nikrun/sdk`,
+          ? `Install Free Pascal ${fpcVersion} SDK for ${targetTriplet}`
+          : `Install Free Pascal ${fpcVersion} SDK`,
         arguments: cross ? [fpcVersion, targetTriplet] : [fpcVersion]
       },
       sdkMissing: true,

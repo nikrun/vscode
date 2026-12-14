@@ -85,7 +85,7 @@ export class NikDebugConfigurationProvider implements vscode.DebugConfigurationP
           `[Nikrun] Pre-flight check failed for '${nikExe} dap --help':\n${preflight.detail}`
         );
         const choice = await vscode.window.showWarningMessage(
-          `Nikrun: The resolved CLI binary (${nikExe}) does not support 'nik dap' (likely an older build). Update ~/.nikrun/bin/nik or configure 'nikrun.cliPath'.`,
+          `Nikrun: The resolved CLI binary (${nikExe}) does not support 'nik dap' (likely an older build). Update the nik CLI or configure 'nikrun.cliPath'.`,
           'Configure cliPath',
           'Show Output'
         );
@@ -219,7 +219,7 @@ export class NikDebugAdapterDescriptorFactory implements vscode.DebugAdapterDesc
     const nikExe = resolveNikExecutable();
     if (!nikExe) {
       throw new Error(
-        'Nikrun (`nik`) executable was not found. Configure `nikrun.cliPath` or install Nikrun into `~/.nikrun/bin`.'
+        'Nikrun (`nik`) executable was not found. Install the `nik` CLI or configure `nikrun.cliPath`.'
       );
     }
 
