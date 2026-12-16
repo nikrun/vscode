@@ -218,10 +218,14 @@ for (const snippet of nikDebugger.configurationSnippets ?? []) {
 }
 console.log('[PASS] Verified configuration snippets escape launch variables');
 
-for (const cmd of ['nikrun.runTests','nikrun.runTestsClean', 'nikrun.refreshTests']) {
+for (const cmd of ['nikrun.runTests', 'nikrun.runTestsClean', 'nikrun.runTestsWithCoverage', 'nikrun.refreshTests']) {
   assert.ok(declaredCommands.has(cmd), `Missing contributed command '${cmd}'`);
 }
-console.log('[PASS] Verified nik test commands');
+assert.ok(
+  (pkg.categories ?? []).includes('Testing'),
+  "package.json categories must include 'Testing' so @category:\"testing\" finds the extension"
+);
+console.log('[PASS] Verified nik test commands and Testing category');
 
 const nikTaskDef = (pkg.contributes?.taskDefinitions ?? []).find((t) => t.type === 'nik');
 assert.ok(nikTaskDef, "Missing taskDefinition for type 'nik'");
@@ -231,12 +235,25 @@ assert.ok(
   "nik task definition command enum must contain 'build' and 'test'"
 );
 assert.strictEqual(nikTaskDef.properties?.filter?.type, 'array', "nik task definition must declare array property 'filter'");
+assert.strictEqual(nikTaskDef.properties?.coverage?.type, 'boolean', "nik task definition must declare boolean property 'coverage'");
 assert.strictEqual(
   pkg.contributes?.configuration?.properties?.['nikrun.test.autoRefresh']?.default,
   true,
   'nikrun.test.autoRefresh must default to true'
 );
-console.log('[PASS] Verified nik test task definition & settings');
+const mcpConfig = require(path.join(rootDir, 'out', 'mcpConfig.js'));
+const mcpProviders = pkg.contributes?.mcpServerDefinitionProviders ?? [];
+assert.deepStrictEqual(
+  mcpProviders,
+  [{ id: mcpConfig.McpProviderId, label: mcpConfig.McpServerLabel }],
+  'package.json contributes.mcpServerDefinitionProviders must match mcpConfig.ts'
+);
+assert.strictEqual(
+  pkg.contributes?.configuration?.properties?.[mcpConfig.McpEnabledSetting]?.default,
+  true,
+  `${mcpConfig.McpEnabledSetting} must default to true`
+);
+console.log('[PASS] Verified nik test task definition, MCP provider & settings');
 
 // vscode-languageclient reads the trace level from `<client id>.trace.server`; the settings that
 // restart `nik lsp` must exist, or a renamed setting would silently stop restarting the server.
@@ -347,10 +364,13 @@ console.log(`[PASS] Verified bundle dist/extension.js (${Math.round(bundleStat.s
 
 const bundleSource = fs.readFileSync(bundlePath, 'utf8');
 assert.ok(
-  bundleSource.includes('createTestController') && bundleSource.includes('--json-stream'),
-  'Bundled dist/extension.js does not contain the Test Explorer controller'
+  bundleSource.includes('createTestController') &&
+    bundleSource.includes('--json-stream') &&
+    bundleSource.includes('Run with Coverage') &&
+    bundleSource.includes('registerMcpServerDefinitionProvider'),
+  'Bundled dist/extension.js does not contain the Test Explorer coverage profile or MCP provider'
 );
-console.log('[PASS] Verified testController is bundled');
+console.log('[PASS] Verified testController (with coverage) and mcpProvider are bundled');
 
 assert.ok(
   bundleSource.includes('registerDebugAdapterDescriptorFactory') && bundleSource.includes('registerDebugConfigurationProvider'),

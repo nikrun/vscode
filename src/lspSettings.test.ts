@@ -21,7 +21,8 @@ describe('lspSettings', () => {
         toolchain: true,
         server: true,
         inactiveRegions: false,
-        inlayHints: false
+        inlayHints: false,
+        mcp: true
       });
     });
   }
@@ -32,7 +33,8 @@ describe('lspSettings', () => {
       toolchain: true,
       server: true,
       inactiveRegions: false,
-      inlayHints: false
+      inlayHints: false,
+      mcp: true
     });
   });
 
@@ -43,7 +45,8 @@ describe('lspSettings', () => {
         toolchain: false,
         server: true,
         inactiveRegions: false,
-        inlayHints: false
+        inlayHints: false,
+        mcp: false
       });
     });
   }
@@ -55,7 +58,8 @@ describe('lspSettings', () => {
         toolchain: false,
         server: false,
         inactiveRegions: true,
-        inlayHints: false
+        inlayHints: false,
+        mcp: false
       });
     });
   }
@@ -67,10 +71,22 @@ describe('lspSettings', () => {
         toolchain: false,
         server: false,
         inactiveRegions: false,
-        inlayHints: true
+        inlayHints: true,
+        mcp: false
       });
     });
   }
+
+  it('refreshes only MCP definitions for nikrun.mcp.enabled', () => {
+    assert.deepEqual(settingsImpact(changeOf('nikrun.mcp.enabled')), {
+      binary: false,
+      toolchain: false,
+      server: false,
+      inactiveRegions: false,
+      inlayHints: false,
+      mcp: true
+    });
+  });
 
   for (const key of ['nikrun.trace.server', 'nikrun.test.autoRefresh', 'editor.tabSize']) {
     it(`neither refreshes nor restarts for ${key}`, () => {
@@ -79,7 +95,8 @@ describe('lspSettings', () => {
         toolchain: false,
         server: false,
         inactiveRegions: false,
-        inlayHints: false
+        inlayHints: false,
+        mcp: false
       });
     });
   }

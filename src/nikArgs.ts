@@ -9,6 +9,7 @@
 export interface NikCommandOptions {
   readonly profile?: string;
   readonly clean?: boolean;
+  readonly coverage?: boolean;
   readonly manifest?: string;
   /** Further options, such as `--json-stream`. */
   readonly flags?: readonly string[];
@@ -24,6 +25,9 @@ export function nikCommandArgs(command: 'build' | 'test', options: NikCommandOpt
   }
   if (options.clean) {
     args.push('--clean');
+  }
+  if (command === 'test' && options.coverage) {
+    args.push('--coverage');
   }
   const manifest = (options.manifest ?? '').trim();
   if (manifest.length > 0) {
@@ -71,6 +75,7 @@ export interface NikTaskArgsDefinition {
   readonly command: 'build' | 'test';
   readonly profile?: string;
   readonly clean?: boolean;
+  readonly coverage?: boolean;
   readonly manifest?: string;
   readonly filter?: readonly string[];
 }
@@ -80,6 +85,7 @@ export function nikTaskArgs(definition: NikTaskArgsDefinition, activeProfile: st
   return nikCommandArgs(definition.command, {
     profile: definition.profile ?? activeProfile,
     clean: definition.clean,
+    coverage: definition.command === 'test' ? definition.coverage : undefined,
     manifest: definition.manifest,
     filters: definition.command === 'test' ? definition.filter : undefined
   });

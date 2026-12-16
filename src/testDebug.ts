@@ -9,7 +9,7 @@
  * Test Explorer settles the tests of a debug run like those of a normal run.
  */
 import { NikDebugType } from './dapConfig';
-import type { TestBuildDiagnostic, TestStreamEvent } from './cli';
+import type { TestBuildDiagnostic, TestStackFrameItem, TestStreamEvent } from './cli';
 import { errorMessage } from './nikJson';
 import { formatDiagnostics } from './testRunState';
 
@@ -108,6 +108,14 @@ export function runnerSummary(exitCode: number): TestStreamEvent {
   return { event: 'summary', success: exitCode === 0, exitCode };
 }
 
+interface RawRunnerStackFrame {
+  readonly symbol?: unknown;
+  readonly file?: unknown;
+  readonly unit?: unknown;
+  readonly line?: unknown;
+  readonly address?: unknown;
+}
+
 interface RawRunnerEvent {
   readonly event?: unknown;
   readonly unit?: unknown;
@@ -118,6 +126,9 @@ interface RawRunnerEvent {
   readonly exception?: unknown;
   readonly sourceFile?: unknown;
   readonly line?: unknown;
+  readonly expected?: unknown;
+  readonly actual?: unknown;
+  readonly stack?: unknown;
   readonly durationMs?: unknown;
 }
 
@@ -192,6 +203,8 @@ export class RunnerOutputParser {
         const sourceFile = str(raw.sourceFile);
         const line = num(raw.line) ?? 0;
         const file = sourceFile.length > 0 ? this.resolveFile(sourceFile, id) : undefined;
+        const hasDiff = typeof raw.expected === 'string' && typeof raw.actual === 'string';
+        const stackTrace = this.parseStack(raw.stack, id);
         return {
           event: 'fail',
           id,
@@ -199,6 +212,8 @@ export class RunnerOutputParser {
           message: str(raw.message),
           exception: str(raw.exception),
           ...(file ? { file, line: line > 0 ? line : undefined } : {}),
+          ...(hasDiff ? { expected: raw.expected as string, actual: raw.actual as string } : {}),
+          ...(stackTrace.length > 0 ? { stackTrace } : {}),
           durationMs: num(raw.durationMs)
         };
       }
@@ -208,5 +223,33 @@ export class RunnerOutputParser {
       default:
         return undefined;
     }
+  }
+
+  private parseStack(rawStack: unknown, id: string): TestStackFrameItem[] {
+    if (!Array.isArray(rawStack)) {
+      return [];
+    }
+    const frames: TestStackFrameItem[] = [];
+    for (const item of rawStack) {
+      if (typeof item !== 'object' || item === null) {
+        continue;
+      }
+      const f = item as RawRunnerStackFrame;
+      const symbol = str(f.symbol);
+      const address = str(f.address);
+      const rawFile = str(f.file);
+      const unit = str(f.unit);
+      const line = num(f.line) ?? 0;
+      const resolved = rawFile.length > 0 ? this.resolveFile(rawFile, id) : undefined;
+      const label = symbol || address || '<frame>';
+      frames.push({
+        label,
+        ...(symbol ? { symbol } : {}),
+        ...(unit ? { unit } : {}),
+        ...(resolved ? { file: resolved } : {}),
+        ...(line > 0 ? { line } : {})
+      });
+    }
+    return frames;
   }
 }

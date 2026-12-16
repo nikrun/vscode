@@ -39,11 +39,12 @@ describe('nikCommandArgs', () => {
       nikCommandArgs('test', {
         profile: 'debug',
         clean: true,
+        coverage: true,
         manifest: 'sub/nik.yaml',
         flags: ['--json-stream'],
         filters: ['Math.Test', '-Leading.Dash']
       }),
-      ['test', '--profile', 'debug', '--clean', '--manifest', 'sub/nik.yaml', '--json-stream', '--', 'Math.Test', '-Leading.Dash']
+      ['test', '--profile', 'debug', '--clean', '--coverage', '--manifest', 'sub/nik.yaml', '--json-stream', '--', 'Math.Test', '-Leading.Dash']
     );
   });
 
@@ -71,16 +72,21 @@ describe('nikCommandArgs', () => {
 });
 
 describe('nikTaskArgs', () => {
-  it('passes the filters of a test task behind the marker', () => {
-    assert.deepEqual(nikTaskArgs({ command: 'test', filter: ['-x'] }, 'debug'), ['test', '--profile', 'debug', '--', '-x']);
+  it('passes the filters and coverage of a test task behind the marker', () => {
+    assert.deepEqual(nikTaskArgs({ command: 'test', coverage: true, filter: ['-x'] }, 'debug'), [
+      'test',
+      '--profile',
+      'debug',
+      '--coverage',
+      '--',
+      '-x'
+    ]);
   });
 
-  it('ignores filters of a build task and prefers the task profile', () => {
-    assert.deepEqual(nikTaskArgs({ command: 'build', profile: 'release', clean: true, filter: ['A'] }, 'debug'), [
-      'build',
-      '--profile',
-      'release',
-      '--clean'
-    ]);
+  it('ignores filters and coverage of a build task and prefers the task profile', () => {
+    assert.deepEqual(
+      nikTaskArgs({ command: 'build', profile: 'release', clean: true, coverage: true, filter: ['A'] }, 'debug'),
+      ['build', '--profile', 'release', '--clean']
+    );
   });
 });

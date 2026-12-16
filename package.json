@@ -24,6 +24,7 @@
   "categories": [
     "Programming Languages",
     "Debuggers",
+    "Testing",
     "Linters",
     "Other"
   ],
@@ -39,6 +40,8 @@
     "dap",
     "test",
     "testing",
+    "coverage",
+    "mcp",
     "unit test",
     "fpcunit"
   ],
@@ -224,6 +227,10 @@
         "title": "Nikrun: Clean & Run Tests (nik test --clean)"
       },
       {
+        "command": "nikrun.runTestsWithCoverage",
+        "title": "Nikrun: Run Tests with Coverage (nik test --coverage)"
+      },
+      {
         "command": "nikrun.refreshTests",
         "title": "Nikrun: Refresh Tests"
       },
@@ -314,6 +321,10 @@
         },
         {
           "command": "nikrun.runTestsClean",
+          "when": "nikrun.hasManifest"
+        },
+        {
+          "command": "nikrun.runTestsWithCoverage",
           "when": "nikrun.hasManifest"
         },
         {
@@ -639,6 +650,10 @@
             "type": "boolean",
             "description": "Clean build cache (.nik/cache for build, test build cache for test) before building."
           },
+          "coverage": {
+            "type": "boolean",
+            "description": "Collect code coverage (`--coverage`, only for command 'test')."
+          },
           "manifest": {
             "type": "string",
             "description": "Optional path to nik.yaml or project directory."
@@ -686,6 +701,12 @@
           "column": 4,
           "message": 5
         }
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "nikrun.mcp",
+        "label": "Nikrun"
       }
     ],
     "configuration": {
@@ -806,6 +827,11 @@
           "type": "boolean",
           "default": true,
           "description": "Automatically refresh the Test Explorer (`nik test --list`) when Pascal sources of the project (test units and the units they use) or `nik.yaml` change."
+        },
+        "nikrun.mcp.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically register the built-in `nik mcp` Model Context Protocol server with VS Code Chat in Nikrun workspaces (`nik.yaml`)."
         }
       }
     }

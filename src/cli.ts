@@ -20,6 +20,7 @@ import {
   splitNdjsonBuffer
 } from './progressStream';
 import { HostTarget, RemoteCompilerEntry, SdkChannel, sdkHostTarget } from './sdkSelection';
+import type { CoverageReport } from './testCoverage';
 
 export interface PlatformTriplet {
   os: string;
@@ -378,6 +379,10 @@ export interface TestListItem {
   method: string;
   file: string;
   line: number;
+  declLine?: number;
+  unitFile?: string;
+  unitLine?: number;
+  classLine?: number;
 }
 
 export interface TestWarning {
@@ -411,6 +416,14 @@ export interface TestSummaryCounts {
   ignored: number;
 }
 
+export interface TestStackFrameItem {
+  readonly label: string;
+  readonly symbol?: string;
+  readonly unit?: string;
+  readonly file?: string | null;
+  readonly line?: number;
+}
+
 export type TestStreamEvent =
   | { event: 'build'; success: boolean; durationMs?: number; diagnostics?: TestBuildDiagnostic[] }
   | { event: 'start'; id: string }
@@ -424,9 +437,13 @@ export type TestStreamEvent =
       file?: string | null;
       line?: number;
       exception?: string;
+      expected?: string;
+      actual?: string;
+      stackTrace?: readonly TestStackFrameItem[];
       durationMs?: number;
     }
   | { event: 'ignore'; id: string; message?: string }
+  | { event: 'coverage'; coverage: CoverageReport }
   | {
       event: 'summary';
       success: boolean;

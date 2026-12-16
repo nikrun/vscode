@@ -21,6 +21,7 @@ import {
 import { NikLspManager } from './lspClient';
 import { InactiveRegionsController } from './inactiveRegionsController';
 import { settingsImpact } from './lspSettings';
+import { NikMcpProvider } from './mcpProvider';
 import { nikLacksManifestCommand, nikTooOldMessage } from './manifestInfo';
 import { errorMessage } from './nikJson';
 import { runNikProgressOperation } from './operationRunner';
@@ -32,6 +33,7 @@ import { NikSidebarController } from './sidebarViews';
 import { NikStatusBar } from './statusBar';
 import { NikTaskProvider } from './taskProvider';
 import { NikTestController } from './testController';
+import { Version } from './version';
 
 let projectTracker: ProjectTracker | undefined;
 let lspManager: NikLspManager | undefined;
@@ -41,6 +43,7 @@ let sidebar: NikSidebarController | undefined;
 let testController: NikTestController | undefined;
 let taskProvider: NikTaskProvider | undefined;
 let debugConfigProvider: NikDebugConfigurationProvider | undefined;
+let mcpProvider: NikMcpProvider | undefined;
 
 function activeProject(): Project | undefined {
   return projectTracker?.active;
@@ -615,6 +618,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   );
   taskProvider = new NikTaskProvider(projectLookup, () => tracker.projects);
   testController = new NikTestController(activeProject);
+  mcpProvider = new NikMcpProvider(activeProject, Version);
   debugConfigProvider = new NikDebugConfigurationProvider(projectLookup, {
     log: (line) => lspManager?.log(line),
     onMissingCli: promptMissingCli,
@@ -633,6 +637,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     statusBar,
     sidebar,
     testController,
+    mcpProvider,
     vscode.tasks.registerTaskProvider(NikTaskProvider.NikTaskType, taskProvider),
     vscode.debug.registerDebugConfigurationProvider(NikDebugType, debugConfigProvider),
     vscode.debug.registerDebugConfigurationProvider(
@@ -667,6 +672,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand('nikrun.runBuildTask', runBuildKey),
     vscode.commands.registerCommand('nikrun.runTests', () => testController?.runAll(false)),
     vscode.commands.registerCommand('nikrun.runTestsClean', () => testController?.runAll(true)),
+    vscode.commands.registerCommand('nikrun.runTestsWithCoverage', () => testController?.runAll(false, true)),
     vscode.commands.registerCommand('nikrun.refreshTests', () => testController?.refresh(true)),
     vscode.commands.registerCommand('nikrun.showOutput', () => lspManager?.showOutput()),
     vscode.commands.registerCommand('nikrun.refreshSidebar', () => sidebar?.refresh('all')),
@@ -710,6 +716,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       sidebar?.refresh('activeProject');
       await statusBar?.refresh();
       testController?.scheduleRefresh(true);
+      mcpProvider?.refresh();
       await restartOrStartLsp();
     },
     null,
@@ -736,6 +743,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       }
       if (impact.inlayHints && !impact.server) {
         lspManager?.notifyInlayHintsChanged();
+      }
+      if (impact.mcp) {
+        mcpProvider?.refresh();
       }
       if (impact.server) {
         await restartOrStartLsp();

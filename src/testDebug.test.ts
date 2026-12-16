@@ -229,4 +229,32 @@ describe('RunnerOutputParser', () => {
   it('flushes nothing when the output ended with a line break', () => {
     assert.deepEqual(parse(['done\n']), [{ event: 'output', text: 'done\n' }]);
   });
+
+  it('forwards expected/actual diffs and resolves stack frames on debug failures', () => {
+    const events = parse(
+      [
+        `@@nik-test {"event":"fail",${head},"kind":"failure","message":"diff","exception":"EAssertionFailedError","sourceFile":"calc.test.pas","line":10,"expected":"4","actual":"5","stack":[null,{"symbol":"Helper","file":"calc.pas","unit":"calc","line":42},{"address":"$1234","file":"gone.pas","line":0},{"file":""}]}\n`
+      ],
+      (file) => (file === 'gone.pas' ? undefined : `/p/${file}`)
+    );
+    assert.deepEqual(events, [
+      {
+        event: 'fail',
+        id: 'Calc.Test.TCalc.Two',
+        kind: 'failure',
+        message: 'diff',
+        exception: 'EAssertionFailedError',
+        file: '/p/calc.test.pas',
+        line: 10,
+        expected: '4',
+        actual: '5',
+        stackTrace: [
+          { label: 'Helper', symbol: 'Helper', unit: 'calc', file: '/p/calc.pas', line: 42 },
+          { label: '$1234' },
+          { label: '<frame>' }
+        ],
+        durationMs: undefined
+      }
+    ]);
+  });
 });

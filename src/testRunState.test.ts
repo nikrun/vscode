@@ -1,6 +1,7 @@
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { TestStreamEvent } from './cli';
+import type { CoverageReport } from './testCoverage';
 import { testIdKey } from './testPlan';
 import { formatDiagnostics, RunSink, TestMessageData, TestRunTracker } from './testRunState';
 
@@ -12,6 +13,7 @@ interface Item {
 class RecordingSink implements RunSink<Item> {
   public readonly calls: string[] = [];
   public readonly messages: TestMessageData[] = [];
+  public readonly coverages: CoverageReport[] = [];
 
   started(item: Item): void {
     this.calls.push(`started ${item.id}`);
@@ -32,6 +34,9 @@ class RecordingSink implements RunSink<Item> {
   }
   output(text: string, item?: Item): void {
     this.calls.push(`output${item ? `[${item.id}]` : ''} ${text}`);
+  }
+  coverage(report: CoverageReport): void {
+    this.coverages.push(report);
   }
 }
 
@@ -278,6 +283,38 @@ describe('TestRunTracker', () => {
     const cancelled = setup('U.T.A');
     cancelled.tracker.finish({ exitCode: null, stderr: '', cancelled: true });
     assert.equal(cancelled.tracker.haltReason, undefined);
+  });
+
+  it('forwards expected/actual diffs, stack traces and coverage events', () => {
+    const { sink, tracker, feed } = setup('U.T.Diff');
+    const cov: CoverageReport = { statements: { covered: 1, total: 2 }, files: [] };
+    feed(
+      okBuild,
+      {
+        event: 'fail',
+        id: 'U.T.Diff',
+        kind: 'failure',
+        message: 'expected: <1> but was: <2>',
+        exception: 'EAssertionFailedError',
+        file: '/src/u.pas',
+        line: 9,
+        expected: '1',
+        actual: '2',
+        stackTrace: [{ label: 'TTest.Diff', file: '/src/u.pas', line: 9 }]
+      },
+      { event: 'coverage', coverage: cov },
+      { event: 'summary', success: false, exitCode: 1 }
+    );
+    tracker.finish({ exitCode: 1, stderr: '', cancelled: false });
+    assert.deepEqual(sink.messages[0], {
+      text: 'EAssertionFailedError: expected: <1> but was: <2>',
+      file: '/src/u.pas',
+      line: 9,
+      expected: '1',
+      actual: '2',
+      stackTrace: [{ label: 'TTest.Diff', file: '/src/u.pas', line: 9 }]
+    });
+    assert.deepEqual(sink.coverages, [cov]);
   });
 });
 

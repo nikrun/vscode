@@ -17,6 +17,17 @@ import { errorMessage } from './nikJson';
 import { ManifestGlob, Project } from './projectRoot';
 import { RefreshQueue } from './refreshQueue';
 import { chunkTestRun, runTestChunks } from './testChunks';
+import { ContinuousRunCoordinator } from './testContinuous';
+import {
+  coverageDetailsForFile,
+  coverageDetailsForTest,
+  CoverageFileReport,
+  CoverageReport,
+  includedTestKeysForFile,
+  mergeCoverageReports,
+  NormalizedFileCoverageDetails,
+  ZeroBasedSpan
+} from './testCoverage';
 import {
   parseRunnerBuild,
   RunnerOutputParser,
@@ -26,7 +37,7 @@ import {
   TestRunKey
 } from './testDebug';
 import { affectsTestList } from './testFiles';
-import { planTestRun } from './testPlan';
+import { planTestRun, testIdKey } from './testPlan';
 import { RunSink, TestMessageData, TestRunTracker } from './testRunState';
 
 const REFRESH_THROTTLE_MS = 300;
@@ -47,30 +58,77 @@ function lineToPosition(line: number | undefined): vscode.Position {
   return new vscode.Position(zeroBased, 0);
 }
 
+function spanToLocation(span: ZeroBasedSpan): vscode.Position | vscode.Range {
+  const start = new vscode.Position(span.startLine, span.startCharacter);
+  if (!span.isRange) {
+    return start;
+  }
+  return new vscode.Range(start, new vscode.Position(span.endLine, span.endCharacter));
+}
+
+function toVsCodeCoverageDetails(norm: NormalizedFileCoverageDetails): vscode.FileCoverageDetail[] {
+  const out: vscode.FileCoverageDetail[] = [];
+  for (const decl of norm.declarations) {
+    out.push(new vscode.DeclarationCoverage(decl.name, decl.count, spanToLocation(decl.span)));
+  }
+  for (const stmt of norm.statements) {
+    const branches = stmt.branches.map(
+      (br) => new vscode.BranchCoverage(br.count, br.span ? spanToLocation(br.span) : undefined, br.label)
+    );
+    out.push(new vscode.StatementCoverage(stmt.count, spanToLocation(stmt.span), branches));
+  }
+  return out;
+}
+
 function toTestMessage(data: TestMessageData): vscode.TestMessage {
-  const message = new vscode.TestMessage(data.text);
+  const hasDiff =
+    data.expected !== undefined &&
+    data.actual !== undefined &&
+    typeof vscode.TestMessage.diff === 'function';
+  const message = hasDiff
+    ? vscode.TestMessage.diff(data.text, data.expected!, data.actual!)
+    : new vscode.TestMessage(data.text);
   if (data.file) {
     message.location = new vscode.Location(vscode.Uri.file(data.file), lineToPosition(data.line));
+  }
+  if (data.stackTrace && data.stackTrace.length > 0 && typeof vscode.TestMessageStackFrame === 'function') {
+    message.stackTrace = data.stackTrace.map(
+      (frame) =>
+        new vscode.TestMessageStackFrame(
+          frame.label,
+          frame.file ? vscode.Uri.file(frame.file) : undefined,
+          frame.line && frame.line > 0 ? lineToPosition(frame.line) : undefined
+        )
+    );
   }
   return message;
 }
 
-function runSink(run: vscode.TestRun): RunSink<vscode.TestItem> {
+function runSink(
+  run: vscode.TestRun,
+  onCoverage?: (report: CoverageReport) => void
+): RunSink<vscode.TestItem> {
   return {
     started: (item) => run.started(item),
     passed: (item, durationMs) => run.passed(item, durationMs),
     failed: (item, message, durationMs) => run.failed(item, toTestMessage(message), durationMs),
     errored: (item, message, durationMs) => run.errored(item, toTestMessage(message), durationMs),
     skipped: (item) => run.skipped(item),
-    output: (text, item) => run.appendOutput(toCrLf(text), undefined, item)
+    output: (text, item) => run.appendOutput(toCrLf(text), undefined, item),
+    coverage: (report) => onCoverage?.(report)
   };
 }
 
 export class NikTestController implements vscode.Disposable {
   private readonly controller: vscode.TestController;
+  private readonly runProfile: vscode.TestRunProfile;
+  private readonly cleanRunProfile: vscode.TestRunProfile;
+  private readonly coverageProfile: vscode.TestRunProfile | undefined;
   private readonly disposables: vscode.Disposable[] = [];
   private readonly refreshQueue = new RefreshQueue((manual) => this.doRefresh(manual));
   private refreshTimer: NodeJS.Timeout | undefined;
+  /** Associates emitted `vscode.FileCoverage` objects with their detailed statement/per-test payload. */
+  private readonly fileCoverageData = new WeakMap<vscode.FileCoverage, CoverageFileReport>();
   /** The DAP message handlers of the running test debug sessions, by run id. */
   private readonly debugRuns = new Map<string, (message: DapMessage) => void>();
   private nextDebugRun = 0;
@@ -80,27 +138,54 @@ export class NikTestController implements vscode.Disposable {
     this.controller = vscode.tests.createTestController('nikrun', 'Nikrun');
     this.controller.refreshHandler = () => this.refresh(true);
 
+    const runProfile = this.controller.createRunProfile(
+      'Run Tests',
+      vscode.TestRunProfileKind.Run,
+      (request, token) => this.runHandler(request, token, false, false),
+      true,
+      undefined,
+      true
+    );
+    runProfile.supportsContinuousRun = true;
+
+    const cleanRunProfile = this.controller.createRunProfile(
+      'Clean & Run Tests',
+      vscode.TestRunProfileKind.Run,
+      (request, token) => this.runHandler(request, token, true, false),
+      false
+    );
+
+    const debugProfile = this.controller.createRunProfile(
+      'Debug Tests',
+      vscode.TestRunProfileKind.Debug,
+      (request, token) => this.debugHandler(request, token),
+      true
+    );
+
+    this.runProfile = runProfile;
+    this.cleanRunProfile = cleanRunProfile;
+    this.disposables.push(this.controller, runProfile, cleanRunProfile, debugProfile);
+
+    if (vscode.TestRunProfileKind.Coverage !== undefined) {
+      const coverageProfile = this.controller.createRunProfile(
+        'Run with Coverage',
+        vscode.TestRunProfileKind.Coverage,
+        (request, token) => this.runHandler(request, token, false, true),
+        true,
+        undefined,
+        true
+      );
+      coverageProfile.supportsContinuousRun = true;
+      coverageProfile.loadDetailedCoverage = async (_testRun, fileCoverage) =>
+        this.loadDetailedCoverage(fileCoverage);
+      coverageProfile.loadDetailedCoverageForTest = async (_testRun, fileCoverage, fromTestItem) =>
+        this.loadDetailedCoverage(fileCoverage, fromTestItem.id);
+      this.coverageProfile = coverageProfile;
+      this.disposables.push(coverageProfile);
+    }
+
+    // The test runner reports its tests in the debug output; the run of the session reads them.
     this.disposables.push(
-      this.controller,
-      this.controller.createRunProfile(
-        'Run Tests',
-        vscode.TestRunProfileKind.Run,
-        (request, token) => this.runHandler(request, token, false),
-        true
-      ),
-      this.controller.createRunProfile(
-        'Clean & Run Tests',
-        vscode.TestRunProfileKind.Run,
-        (request, token) => this.runHandler(request, token, true),
-        false
-      ),
-      this.controller.createRunProfile(
-        'Debug Tests',
-        vscode.TestRunProfileKind.Debug,
-        (request, token) => this.debugHandler(request, token),
-        true
-      ),
-      // The test runner reports its tests in the debug output; the run of the session reads them.
       vscode.debug.registerDebugAdapterTrackerFactory(NikDebugType, {
         createDebugAdapterTracker: (session) => {
           const handler = this.debugRuns.get(String(session.configuration[TestRunKey] ?? ''));
@@ -193,23 +278,32 @@ export class NikTestController implements vscode.Disposable {
     const classes = new Map<string, vscode.TestItem>();
 
     for (const t of tests) {
-      const uri = vscode.Uri.file(t.file);
+      const methodUri = vscode.Uri.file(t.file);
+      const unitUri = vscode.Uri.file(t.unitFile ?? t.file);
 
       let unitItem = units.get(t.unit);
       if (!unitItem) {
-        unitItem = this.controller.createTestItem(t.unit, t.unit, uri);
+        unitItem = this.controller.createTestItem(t.unit, t.unit, unitUri);
         units.set(t.unit, unitItem);
+      }
+      if (t.unitLine && t.unitLine > 0 && !unitItem.range) {
+        const unitPos = lineToPosition(t.unitLine);
+        unitItem.range = new vscode.Range(unitPos, unitPos);
       }
 
       const classId = `${t.unit}.${t.class}`;
       let classItem = classes.get(classId);
       if (!classItem) {
-        classItem = this.controller.createTestItem(classId, t.class, uri);
+        classItem = this.controller.createTestItem(classId, t.class, unitUri);
         classes.set(classId, classItem);
         unitItem.children.add(classItem);
       }
+      if (t.classLine && t.classLine > 0 && !classItem.range) {
+        const classPos = lineToPosition(t.classLine);
+        classItem.range = new vscode.Range(classPos, classPos);
+      }
 
-      const methodItem = this.controller.createTestItem(t.id, t.method, uri);
+      const methodItem = this.controller.createTestItem(t.id, t.method, methodUri);
       const pos = lineToPosition(t.line);
       methodItem.range = new vscode.Range(pos, pos);
       classItem.children.add(methodItem);
@@ -218,11 +312,16 @@ export class NikTestController implements vscode.Disposable {
     this.controller.items.replace(Array.from(units.values()));
   }
 
-  public async runAll(clean: boolean): Promise<void> {
-    const request = new vscode.TestRunRequest();
+  public async runAll(clean: boolean, coverage = false): Promise<void> {
+    const profile = coverage
+      ? this.coverageProfile
+      : clean
+        ? this.cleanRunProfile
+        : this.runProfile;
+    const request = new vscode.TestRunRequest(undefined, undefined, profile);
     const source = new vscode.CancellationTokenSource();
     try {
-      await this.runHandler(request, source.token, clean);
+      await this.runOnce(request, source.token, clean, coverage);
     } finally {
       source.dispose();
     }
@@ -231,16 +330,98 @@ export class NikTestController implements vscode.Disposable {
   private async runHandler(
     request: vscode.TestRunRequest,
     token: vscode.CancellationToken,
-    clean: boolean
+    clean: boolean,
+    coverage: boolean
+  ): Promise<void> {
+    if (request.continuous) {
+      await this.runContinuous(request, token, coverage);
+      return;
+    }
+    await this.runOnce(request, token, clean, coverage);
+  }
+
+  private async runContinuous(
+    request: vscode.TestRunRequest,
+    token: vscode.CancellationToken,
+    coverage: boolean
+  ): Promise<void> {
+    let firstPass = true;
+    const coordinator = new ContinuousRunCoordinator(async () => {
+      if (token.isCancellationRequested) {
+        return;
+      }
+      if (!firstPass) {
+        await this.refresh(false);
+      }
+      firstPass = false;
+      if (token.isCancellationRequested) {
+        return;
+      }
+      const resolvedInclude = request.include
+        ?.map((item) => this.findItemById(item.id))
+        .filter((item): item is vscode.TestItem => item !== undefined);
+      if (request.include && request.include.length > 0 && (!resolvedInclude || resolvedInclude.length === 0)) {
+        return;
+      }
+      const resolvedExclude = request.exclude
+        ?.map((item) => this.findItemById(item.id))
+        .filter((item): item is vscode.TestItem => item !== undefined);
+      const passRequest = new vscode.TestRunRequest(
+        resolvedInclude,
+        resolvedExclude,
+        request.profile,
+        true
+      );
+      await this.runOnce(passRequest, token, false, coverage, true);
+    }, REFRESH_THROTTLE_MS);
+
+    const subs: vscode.Disposable[] = [];
+    const unitWatcher = vscode.workspace.createFileSystemWatcher('**/*.{pas,pp}');
+    const onUnit = (uri: vscode.Uri): void => {
+      const dir = this.project()?.dir;
+      if (dir && affectsTestList(uri.fsPath, dir, process.platform)) {
+        coordinator.trigger();
+      }
+    };
+    const manifestWatcher = vscode.workspace.createFileSystemWatcher(ManifestGlob);
+    const onManifest = (): void => coordinator.trigger();
+
+    for (const [watcher, handler] of [
+      [unitWatcher, onUnit],
+      [manifestWatcher, onManifest]
+    ] as const) {
+      watcher.onDidCreate(handler, null, subs);
+      watcher.onDidChange(handler, null, subs);
+      watcher.onDidDelete(handler, null, subs);
+      subs.push(watcher);
+    }
+    subs.push(token.onCancellationRequested(() => coordinator.stop()));
+
+    try {
+      await coordinator.start();
+    } finally {
+      coordinator.stop();
+      for (const s of subs) {
+        s.dispose();
+      }
+    }
+  }
+
+  private async runOnce(
+    request: vscode.TestRunRequest,
+    token: vscode.CancellationToken,
+    clean: boolean,
+    coverage: boolean,
+    quietFailurePopup = false
   ): Promise<void> {
     const run = this.controller.createTestRun(request);
     let runFailure: string | undefined;
     try {
-      runFailure = await this.execute(run, request, token, clean);
+      runFailure = await this.execute(run, request, token, clean, coverage);
     } finally {
       run.end();
     }
-    if (runFailure) {
+    if (runFailure && !quietFailurePopup) {
       const choice = await vscode.window.showErrorMessage(`Nikrun: ${runFailure}`, 'Show Output');
       if (choice === 'Show Output') {
         await vscode.commands.executeCommand('testing.showMostRecentOutput');
@@ -253,7 +434,8 @@ export class NikTestController implements vscode.Disposable {
     run: vscode.TestRun,
     request: vscode.TestRunRequest,
     token: vscode.CancellationToken,
-    clean: boolean
+    clean: boolean,
+    coverage: boolean
   ): Promise<string | undefined> {
     const roots: vscode.TestItem[] = [];
     this.controller.items.forEach((item) => roots.push(item));
@@ -281,30 +463,111 @@ export class NikTestController implements vscode.Disposable {
       run.enqueued(leaf);
     }
 
-    // Too many filters for one command line are split over several `nik test` runs.
+    const coverageReports: CoverageReport[] = [];
     const profile = getActiveProfile();
-    const command = [nikExe, ...nikTestStreamArgs({ profile, clean })];
+    const command = [nikExe, ...nikTestStreamArgs({ profile, clean, coverage })];
     const chunks = chunkTestRun(plan, process.platform, command);
-    return runTestChunks(chunks, runSink(run), async (chunk, index, onEvent) => {
-      let exitCode: number | null = null;
-      let stderr = '';
-      try {
-        exitCode = await spawnNikTestStream(
-          nikExe,
-          // Clean once: a later run reuses the build of the first.
-          { profile, clean: clean && index === 0, filters: chunk.filters },
-          projectDir,
-          onEvent,
-          token,
-          (text) => {
-            stderr += text;
-          }
-        );
-      } catch (err) {
-        stderr += errorMessage(err);
+    const failure = await runTestChunks(
+      chunks,
+      runSink(run, (report) => coverageReports.push(report)),
+      async (chunk, index, onEvent) => {
+        let exitCode: number | null = null;
+        let stderr = '';
+        try {
+          exitCode = await spawnNikTestStream(
+            nikExe,
+            // Clean once: a later run reuses the build of the first.
+            { profile, clean: clean && index === 0, coverage, filters: chunk.filters },
+            projectDir,
+            onEvent,
+            token,
+            (text) => {
+              stderr += text;
+            }
+          );
+        } catch (err) {
+          stderr += errorMessage(err);
+        }
+        return { exitCode, stderr, cancelled: token.isCancellationRequested };
       }
-      return { exitCode, stderr, cancelled: token.isCancellationRequested };
-    });
+    );
+
+    if (coverage && typeof run.addCoverage === 'function') {
+      const merged = mergeCoverageReports(coverageReports);
+      if (merged) {
+        this.attachCoverageToRun(run, merged);
+      }
+    }
+    return failure;
+  }
+
+  private attachCoverageToRun(run: vscode.TestRun, report: CoverageReport): void {
+    const leavesByKey = this.collectLeavesByKey();
+    for (const file of report.files) {
+      const uri = vscode.Uri.file(file.file);
+      const statements = new vscode.TestCoverageCount(file.statements.covered, file.statements.total);
+      const branches = file.branches
+        ? new vscode.TestCoverageCount(file.branches.covered, file.branches.total)
+        : undefined;
+      const declarations = file.declarations
+        ? new vscode.TestCoverageCount(file.declarations.covered, file.declarations.total)
+        : undefined;
+      const included = includedTestKeysForFile(file)
+        .map((key) => leavesByKey.get(key))
+        .filter((item): item is vscode.TestItem => item !== undefined);
+      const fc = new vscode.FileCoverage(
+        uri,
+        statements,
+        branches,
+        declarations,
+        included.length > 0 ? included : undefined
+      );
+      this.fileCoverageData.set(fc, file);
+      run.addCoverage(fc);
+    }
+  }
+
+  private loadDetailedCoverage(
+    fileCoverage: vscode.FileCoverage,
+    testId?: string
+  ): vscode.FileCoverageDetail[] {
+    const file = this.fileCoverageData.get(fileCoverage);
+    if (!file) {
+      return [];
+    }
+    const normalized =
+      testId !== undefined ? coverageDetailsForTest(file, testId) : coverageDetailsForFile(file);
+    return toVsCodeCoverageDetails(normalized);
+  }
+
+  private collectLeavesByKey(): Map<string, vscode.TestItem> {
+    const map = new Map<string, vscode.TestItem>();
+    const visit = (item: vscode.TestItem): void => {
+      if (item.children.size === 0) {
+        map.set(testIdKey(item.id), item);
+      } else {
+        item.children.forEach(visit);
+      }
+    };
+    this.controller.items.forEach(visit);
+    return map;
+  }
+
+  private findItemById(targetId: string): vscode.TestItem | undefined {
+    const key = testIdKey(targetId);
+    let found: vscode.TestItem | undefined;
+    const visit = (item: vscode.TestItem): void => {
+      if (found) {
+        return;
+      }
+      if (testIdKey(item.id) === key) {
+        found = item;
+        return;
+      }
+      item.children.forEach(visit);
+    };
+    this.controller.items.forEach(visit);
+    return found;
   }
 
   private async debugHandler(request: vscode.TestRunRequest, token: vscode.CancellationToken): Promise<void> {

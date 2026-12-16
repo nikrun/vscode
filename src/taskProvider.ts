@@ -33,6 +33,7 @@ interface NikTaskDefinition extends vscode.TaskDefinition {
   command: 'build' | 'test';
   profile?: string;
   clean?: boolean;
+  coverage?: boolean;
   manifest?: string;
   filter?: string[];
 }

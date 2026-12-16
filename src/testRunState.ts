@@ -8,13 +8,17 @@
  * successful `build` event. `summary.success` is the CLI's verdict on the whole run: false also
  * for tests that did not run, a non-zero runner exit, a timeout or a counted memory leak.
  */
-import type { TestBuildDiagnostic, TestStreamEvent } from './cli';
+import type { TestBuildDiagnostic, TestStackFrameItem, TestStreamEvent } from './cli';
+import type { CoverageReport } from './testCoverage';
 import { testIdKey } from './testPlan';
 
 export interface TestMessageData {
   readonly text: string;
   readonly file?: string;
   readonly line?: number;
+  readonly expected?: string;
+  readonly actual?: string;
+  readonly stackTrace?: readonly TestStackFrameItem[];
 }
 
 export interface RunSink<T> {
@@ -25,6 +29,8 @@ export interface RunSink<T> {
   skipped(item: T): void;
   /** Output text with `\n` line ends; attached to `item` when given. */
   output(text: string, item?: T): void;
+  /** Coverage report emitted before `summary` on `nik test --coverage --json-stream`. */
+  coverage?(report: CoverageReport): void;
 }
 
 export interface RunEnd {
@@ -112,6 +118,9 @@ export class TestRunTracker<T extends { readonly id: string }> {
         }
         break;
       }
+      case 'coverage':
+        this.sink.coverage?.(ev.coverage);
+        break;
       case 'summary':
         this.summary = ev;
         break;
@@ -181,7 +190,13 @@ export class TestRunTracker<T extends { readonly id: string }> {
 
   private fail(item: T, ev: FailEvent): void {
     const text = [ev.exception, ev.message].filter((s) => s && s.length > 0).join(': ') || 'Test failed';
-    const message: TestMessageData = ev.file ? { text, file: ev.file, line: ev.line } : { text };
+    const hasDiff = typeof ev.expected === 'string' && typeof ev.actual === 'string';
+    const message: TestMessageData = {
+      text,
+      ...(ev.file ? { file: ev.file, line: ev.line } : {}),
+      ...(hasDiff ? { expected: ev.expected, actual: ev.actual } : {}),
+      ...(ev.stackTrace && ev.stackTrace.length > 0 ? { stackTrace: ev.stackTrace } : {})
+    };
     if (ev.kind === 'error') {
       this.sink.errored(item, message, ev.durationMs);
     } else {
