@@ -21,6 +21,13 @@ import { LspClientId } from './lspSettings';
 import { nikLspArgs } from './nikArgs';
 import { ManifestLanguageId, Project } from './projectRoot';
 import { Version } from './version';
+import {
+  LspFileChangeType,
+  LspWatchedFileEvent,
+  toRenamedWatchedFileEvents,
+  toWatchedFileEvents,
+  WatchedUriLike
+} from './watchedPaths';
 
 export interface NikLspCallbacks {
   readonly onInactiveRegions?: (params: unknown) => void;
@@ -30,6 +37,7 @@ export interface NikLspCallbacks {
 export class NikLspManager implements vscode.Disposable {
   private client: LanguageClient | undefined;
   private syncWatcher: vscode.FileSystemWatcher | undefined;
+  private folderWatchDisposables: vscode.Disposable[] = [];
   private lifecycleChain: Promise<void> = Promise.resolve();
   private readonly outputChannel: vscode.OutputChannel;
   private shutdownDone: Promise<void> | undefined;
@@ -222,6 +230,7 @@ export class NikLspManager implements vscode.Disposable {
     try {
       await nextClient.start();
       this.client = nextClient;
+      this.registerWorkspaceOperationForwarders(nextClient);
       return true;
     } catch (err) {
       this.outputChannel.appendLine(`[Nikrun] Failed to start language server: ${String(err)}`);
@@ -229,11 +238,43 @@ export class NikLspManager implements vscode.Disposable {
     }
   }
 
+  private registerWorkspaceOperationForwarders(activeClient: LanguageClient): void {
+    const toLike = (u: vscode.Uri): WatchedUriLike => ({
+      scheme: u.scheme,
+      fsPath: u.fsPath,
+      uri: u.toString()
+    });
+    const forward = (changes: LspWatchedFileEvent[]): void => {
+      if (changes.length === 0 || this.client !== activeClient || activeClient.state !== State.Running) {
+        return;
+      }
+      void activeClient.sendNotification('workspace/didChangeWatchedFiles', { changes });
+    };
+
+    this.folderWatchDisposables = [
+      vscode.workspace.onDidCreateFiles((e) => {
+        forward(toWatchedFileEvents(e.files.map(toLike), LspFileChangeType.Created));
+      }),
+      vscode.workspace.onDidDeleteFiles((e) => {
+        forward(toWatchedFileEvents(e.files.map(toLike), LspFileChangeType.Deleted));
+      }),
+      vscode.workspace.onDidRenameFiles((e) => {
+        forward(
+          toRenamedWatchedFileEvents(
+            e.files.map((f) => ({ oldUri: toLike(f.oldUri), newUri: toLike(f.newUri) }))
+          )
+        );
+      })
+    ];
+  }
+
   private async stopInternal(): Promise<void> {
     const current = this.client;
     this.client = undefined;
     const watcher = this.syncWatcher;
     this.syncWatcher = undefined;
+    const opWatchers = this.folderWatchDisposables;
+    this.folderWatchDisposables = [];
     try {
       if (current && current.needsStop()) {
         await current.stop();
@@ -241,6 +282,9 @@ export class NikLspManager implements vscode.Disposable {
     } catch (err) {
       this.outputChannel.appendLine(`[Nikrun] Ignored error while stopping client: ${String(err)}`);
     } finally {
+      for (const d of opWatchers) {
+        d.dispose();
+      }
       watcher?.dispose();
       this.callbacks?.onStopped?.();
     }
