@@ -53,7 +53,7 @@ Because every feature reads `nik.yaml`, `nik.lock`, and `component.json` through
 - **Inactive Regions Dimming:** Dims inactive `{$IFDEF}`, `{$IF}`, and `{$ELSE}` blocks resolved for the active `nik.yaml` profile (`nikrun.inactiveRegions.enabled` / `nikrun.inactiveRegions.opacity`).
 - **Inlay Hints:** Displays viewport-scoped inline hints for call-site parameter names and `var`/`out`/`constref` pass modes, closing `{$ENDIF}` directives and long procedure, method, control-flow (`if`, `while`, `for`, `case`, `try`, `with`), and `class`/`record` `end;` blocks, enum ordinal values, untyped `const` literal types, and `nik.yaml` compiler/lockfile/local-path status — configured live under `nikrun.inlayHints.*` without restarting `nik lsp`.
 
-![Object Pascal editing, semantic highlighting, inactive region dimming, and inlay hints in VS Code](https://nikrun.dev/docs-shots/vscode-profiles-dark-poster.png)
+<video src="https://nikrun.dev/docs-shots/vscode-dark.mp4" poster="https://nikrun.dev/docs-shots/vscode-dark-poster.png" width="100%" autoplay loop muted playsinline controls></video>
 
 ### `nik.yaml` Authoring & Manifest Sync
 
@@ -69,7 +69,7 @@ When a workspace contains at least one `nik.yaml` (or `nik.yml`), clicking the *
 - **Dependencies:** Lists direct, transitive, and `test`-scoped dependencies of the active project with resolved versions/commits and cache status, plus actions to fetch (`nik pkg fetch`), update all or individual Git packages (`nik pkg update`), open package directories, and reveal paths in the file explorer.
 - **SDK:** Lists installed Free Pascal Compilers alongside Target Units, Cross-Tools, and Sysroots with per-component disk usage and commit-update indicators, plus actions to install (`nik sdk install`), update (`nik sdk update`), uninstall SDK components (`nik sdk uninstall`), and reveal paths in the file explorer.
 
-![Nikrun Activity Bar sidebar showing Projects, Dependencies, SDK views, and nik.yaml authoring](https://nikrun.dev/docs-shots/vscode-sidebar-dark-poster.png)
+<video src="https://nikrun.dev/docs-shots/vscode-sidebar-dark.mp4" poster="https://nikrun.dev/docs-shots/vscode-sidebar-dark-poster.png" width="100%" autoplay loop muted playsinline controls></video>
 
 ### Debugging
 
@@ -78,7 +78,7 @@ When a workspace contains at least one `nik.yaml` (or `nik.yml`), clicking the *
 - **Configurable launches:** Optional `.vscode/launch.json` (`type: "nik"`) with built-in snippets (*Launch Project*, *Launch Executable*), `args`, `cwd`, `env`, `stopOnEntry`, `buildBeforeLaunch`, and console mode (`externalTerminal` or `internalConsole`).
 - **macOS note:** Under the LLDB backend, the Debug Console does not capture program stdout or accept stdin; breakpoints, stepping, variables, watches, and exceptions work.
 
-![Zero-config Free Pascal debugging in VS Code with locals, record hover inspection, and call stack](https://nikrun.dev/docs-shots/vscode-debugging-breakpoint-dark.png)
+<video src="https://nikrun.dev/docs-shots/vscode-debugging-dark.mp4" poster="https://nikrun.dev/docs-shots/vscode-debugging-breakpoint-dark.png" width="100%" autoplay loop muted playsinline controls></video>
 
 #### `launch.json` Configuration
 
@@ -124,10 +124,20 @@ For custom arguments, environment variables, profiles, or console settings, add 
 - **Native Test Explorer & Editor Gutter Controls:** Builds the `Unit → Class → Method` tree from `nik test --list --json`, attaches gutter run/debug/coverage controls directly to `unit`, `TTestCase` class, and `published` method lines, and streams results live via `nik test --json-stream` including captured output, build diagnostics, and `heaptrc` leak checks.
 - **Expected/Actual Diffs & Call Stacks:** Renders `fpcunit` comparison failures (`AssertEquals`) as native side-by-side **Expected / Actual** diffs in the inline failure peek together with clickable, symbolized Pascal stack frames — both in standard runs and under `nik dap`.
 - **Debug Tests:** Debug individual or selected tests directly from the Test Explorer or editor gutter — compiles with `nik test --no-run` and launches under `nik dap` so breakpoints pause in both tests and production code (on macOS, debugged test results do not yet appear in the Test Explorer due to the LLDB output limitation).
-- **Continuous Run (Watch Mode):** Click the **eye icon (*Start Continuous Run*)** in the Test Explorer toolbar — or on any individual unit, `TTestCase` class, or test method — to re-run tests (with or without coverage) automatically in the background whenever you save (`Ctrl+S` / `Cmd+S` on macOS).
-- **Code Coverage & Inline Execution Counts:** Run all or selected tests with **Run with Coverage** (`nik test --coverage`) to inspect statement, branch, and declaration percentages in the **Test Coverage** view and Explorer file tree, inline execution counters (`1x`, `16x`) in the editor gutter, and per-test coverage attribution.
 
-![VS Code Test Explorer, Test Coverage percentages, and inline statement hit counts](https://nikrun.dev/docs-shots/vscode-coverage-dark-poster.png)
+<video src="https://nikrun.dev/docs-shots/vscode-testing-dark.mp4" poster="https://nikrun.dev/docs-shots/vscode-testing-dark-poster.png" width="100%" autoplay loop muted playsinline controls></video>
+
+#### Continuous Run (Watch Mode)
+
+Click the **eye icon (*Start Continuous Run*)** in the Test Explorer toolbar — or on any individual unit, `TTestCase` class, or test method — to re-run tests (with or without coverage) automatically in the background whenever you save (`Ctrl+S` / `Cmd+S` on macOS).
+
+<video src="https://nikrun.dev/docs-shots/vscode-continuous-run-dark.mp4" poster="https://nikrun.dev/docs-shots/vscode-continuous-run-dark-poster.png" width="100%" autoplay loop muted playsinline controls></video>
+
+#### Code Coverage & Inline Execution Counts
+
+Run all or selected tests with **Run with Coverage** (`nik test --coverage`) to inspect statement, branch, and declaration percentages in the **Test Coverage** view and Explorer file tree, inline execution counters (`1x`, `16x`) in the editor gutter, and per-test coverage attribution.
+
+<video src="https://nikrun.dev/docs-shots/vscode-coverage-dark.mp4" poster="https://nikrun.dev/docs-shots/vscode-coverage-dark-poster.png" width="100%" autoplay loop muted playsinline controls></video>
 
 See [Testing](https://nikrun.dev/docs/testing) for the test unit convention, `nik.yaml` `test:` overlay, and `--coverage-lcov` CI export.
 
@@ -146,6 +156,8 @@ In workspaces containing `nik.yaml`, `nikrun.nikrun` automatically registers the
 - **Native `{}` Language Status:** Integrates into VS Code's Language Status menu (shown only when editing Object Pascal files or `nik.yaml`) rather than cluttering the global status bar.
 - **Compiler status & updates:** Displays the resolved FPC version, target, and Compiler build for the active profile, prompts to install missing Compilers (`nik sdk install`), and supports commit-aware updates (`nik sdk update`) inside cancellable VS Code progress notifications.
 - **Unified profile switching:** Switches between `debug`, `release`, and custom `nik.yaml` profiles for code intelligence, builds, tests, and debugging together, flagging removed or invalid profiles instead of silently replacing them.
+
+<video src="https://nikrun.dev/docs-shots/vscode-profiles-dark.mp4" poster="https://nikrun.dev/docs-shots/vscode-profiles-dark-poster.png" width="100%" autoplay loop muted playsinline controls></video>
 
 ### Subfolder Projects & Multi-Root Workspaces
 
