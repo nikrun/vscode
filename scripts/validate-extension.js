@@ -394,6 +394,15 @@ for (const docFile of ['README.md', 'marketplace.md']) {
   const docText = fs.readFileSync(docPath, 'utf8');
   assert.ok(!docText.includes('\uFFFD'), `${docFile} contains U+FFFD replacement characters (broken encoding)`);
 }
+const marketplaceText = fs.readFileSync(path.join(rootDir, 'marketplace.md'), 'utf8');
+assert.ok(
+  !/<picture\b/i.test(marketplaceText) && !/#gh-(dark|light)-mode-only\b/i.test(marketplaceText),
+  'marketplace.md must not use <picture> or #gh-*-mode-only (stripped/unsupported by VS Code Extension Details renderer)'
+);
+assert.ok(
+  !/^#\s+/m.test(marketplaceText.replace(/```[\s\S]*?```/g, '')),
+  'marketplace.md must not repeat a top-level # H1 heading below the native VS Code extension header'
+);
 const buildPs1 = fs.readFileSync(path.join(rootDir, 'build.ps1'), 'utf8');
 assert.match(buildPs1, /vsce\s+package\s+--readme-path\s+marketplace\.md\b/, 'build.ps1 must package with --readme-path marketplace.md');
-console.log('[PASS] Verified README.md, marketplace.md encoding and vsce --readme-path');
+console.log('[PASS] Verified README.md, marketplace.md (no <picture> / redundant H1) and vsce --readme-path');
