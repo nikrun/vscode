@@ -3,10 +3,10 @@
  *
  * `nik test --no-run --json` builds the test runner and names it in `build.binaryPath`. The
  * extension starts that runner under `nik dap` (with `--ids-file` for a selection) and reads the
- * runner's own report from the debug output: one `@@nik-test {...}` line per test event (see
- * internal-notes/specs/nik-test.md §3). This module interprets the build response, writes the
- * selection file, and turns the runner lines into the events of `nik test --json-stream`, so the
- * Test Explorer settles the tests of a debug run like those of a normal run.
+ * runner's own report from the debug output: one `@@nik-test {...}` line per test event. This
+ * module interprets the build response, writes the selection file, and turns the runner lines into
+ * the events of `nik test --json-stream`, so the Test Explorer settles the tests of a debug run
+ * like those of a normal run.
  */
 import { NikDebugType } from './dapConfig';
 import type { TestBuildDiagnostic, TestStackFrameItem, TestStreamEvent } from './cli';
