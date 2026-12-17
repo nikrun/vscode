@@ -386,8 +386,14 @@ assert.ok(
 );
 console.log('[PASS] Verified sidebar views are bundled');
 
-// README.md is the Marketplace page: a replacement character means it was saved with a wrong
-// encoding somewhere and shows up as garbage there.
-const readme = fs.readFileSync(path.join(rootDir, 'README.md'), 'utf8');
-assert.ok(!readme.includes('�'), 'README.md contains U+FFFD replacement characters (broken encoding)');
-console.log('[PASS] Verified README.md encoding');
+// README.md (GitHub) and marketplace.md (VS Code Marketplace page via --readme-path): a replacement
+// character means one was saved with a wrong encoding somewhere and shows up as garbage.
+for (const docFile of ['README.md', 'marketplace.md']) {
+  const docPath = path.join(rootDir, docFile);
+  assert.ok(fs.existsSync(docPath), `Missing documentation file: ${docFile}`);
+  const docText = fs.readFileSync(docPath, 'utf8');
+  assert.ok(!docText.includes('\uFFFD'), `${docFile} contains U+FFFD replacement characters (broken encoding)`);
+}
+const buildPs1 = fs.readFileSync(path.join(rootDir, 'build.ps1'), 'utf8');
+assert.match(buildPs1, /vsce\s+package\s+--readme-path\s+marketplace\.md\b/, 'build.ps1 must package with --readme-path marketplace.md');
+console.log('[PASS] Verified README.md, marketplace.md encoding and vsce --readme-path');

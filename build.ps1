@@ -101,7 +101,7 @@ try {
     $VsixOutPath = Join-Path $ResolvedOutDir $VsixName
 
     Write-Host "  -> Packaging VSIX: $VsixOutPath"
-    npx --yes @vscode/vsce package -o $VsixOutPath
+    npx --yes @vscode/vsce package --readme-path marketplace.md -o $VsixOutPath
     if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { throw "vsce package failed" }
 
     $VsixSha256 = Get-FileSha256 -FilePath $VsixOutPath
