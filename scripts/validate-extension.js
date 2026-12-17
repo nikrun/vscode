@@ -333,7 +333,17 @@ const manifestDefaults = pkg.contributes?.configurationDefaults?.[`[${projectRoo
 assert.ok(manifestDefaults, `package.json contributes.configurationDefaults must configure '[${projectRoot.ManifestLanguageId}]'`);
 assert.strictEqual(manifestDefaults['editor.insertSpaces'], true, `[${projectRoot.ManifestLanguageId}] must default editor.insertSpaces to true`);
 assert.strictEqual(manifestDefaults['editor.tabSize'], 2, `[${projectRoot.ManifestLanguageId}] must default editor.tabSize to 2`);
-console.log('[PASS] Verified nik.yaml uses dedicated nik-yaml language and is left to nik lsp (no bundled JSON schema)');
+assert.ok(
+  !('explorer.fileNesting.enabled' in (pkg.contributes?.configurationDefaults ?? {})),
+  'package.json must not force explorer.fileNesting.enabled globally via configurationDefaults'
+);
+const fileNestingPatterns = pkg.contributes?.configurationDefaults?.['explorer.fileNesting.patterns'];
+assert.deepStrictEqual(
+  fileNestingPatterns,
+  Object.fromEntries(projectRoot.ManifestFileNames.map((name) => [name, 'nik.lock'])),
+  'package.json contributes.configurationDefaults["explorer.fileNesting.patterns"] must nest nik.lock under every manifest name'
+);
+console.log('[PASS] Verified nik.yaml uses dedicated nik-yaml language, nests nik.lock and is left to nik lsp (no bundled JSON schema)');
 
 // Profiles, Free Pascal version, target and SDK come from `nik manifest --json`, which resolves
 // nik.yaml like `nik build`; the extension reads no file contents itself (heuristics went wrong).

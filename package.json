@@ -131,6 +131,10 @@
         "editor.insertSpaces": true,
         "editor.tabSize": 2,
         "editor.autoIndent": "advanced"
+      },
+      "explorer.fileNesting.patterns": {
+        "nik.yaml": "nik.lock",
+        "nik.yml": "nik.lock"
       }
     },
     "semanticTokenScopes": [
