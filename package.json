@@ -1,5 +1,5 @@
 {
-  "name": "vscode",
+  "name": "nikrun",
   "displayName": "Nikrun — Free Pascal & Object Pascal",
   "description": "Zero-config Free Pascal & Object Pascal IDE support powered by Nikrun (nik lsp, nik.yaml intelligence, profile status, instant builds & Test Explorer via nik test).",
   "version": "0.7.0",

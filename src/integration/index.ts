@@ -177,7 +177,7 @@ const checks: [string, () => Promise<void>][] = [
   [
     'activates in a workspace with nik.yaml',
     async () => {
-      const extension = vscode.extensions.getExtension('nikrun.vscode');
+      const extension = vscode.extensions.getExtension('nikrun.nikrun');
       assert.ok(extension, 'the extension is installed');
       await extension.activate();
       assert.equal(extension.isActive, true);
@@ -186,7 +186,7 @@ const checks: [string, () => Promise<void>][] = [
   [
     'registers every command it contributes',
     async () => {
-      const contributed = (vscode.extensions.getExtension('nikrun.vscode')?.packageJSON.contributes.commands ?? []) as {
+      const contributed = (vscode.extensions.getExtension('nikrun.nikrun')?.packageJSON.contributes.commands ?? []) as {
         command: string;
       }[];
       const registered = new Set(await vscode.commands.getCommands(true));
@@ -428,7 +428,7 @@ const multiRootChecks: [string, () => Promise<void>][] = [
   [
     'activates in a multi-root workspace and sees both folders',
     async () => {
-      const extension = vscode.extensions.getExtension('nikrun.vscode');
+      const extension = vscode.extensions.getExtension('nikrun.nikrun');
       assert.ok(extension, 'the extension is installed');
       await extension.activate();
       assert.equal(extension.isActive, true);

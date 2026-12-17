@@ -49,7 +49,7 @@ export class NikLspManager implements vscode.Disposable {
     private readonly callbacks?: NikLspCallbacks
   ) {
     this.outputChannel = vscode.window.createOutputChannel('Nikrun Language Server');
-    this.outputChannel.appendLine(`[Nikrun] Extension nikrun.vscode ${Version} loaded.`);
+    this.outputChannel.appendLine(`[Nikrun] Extension nikrun.nikrun ${Version} loaded.`);
   }
 
   public get isRunning(): boolean {
