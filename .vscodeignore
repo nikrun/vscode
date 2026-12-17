@@ -21,4 +21,5 @@ brand/**
 build.ps1
 version.txt
 AGENTS.md
+README.md
 tsconfig.json
