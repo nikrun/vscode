@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds, tests, and packages the Nikrun for VS Code extension (nikrun.vscode).
+    Builds, tests, and packages the Nikrun for VS Code extension (nikrun.nikrun).
 
 .DESCRIPTION
     Unified build script aligned with the Nikrun/Niksphere CI & Release pipeline:
@@ -41,7 +41,7 @@ if (-not (Test-Path $ResolvedOutDir)) {
     New-Item -ItemType Directory -Path $ResolvedOutDir -Force | Out-Null
 }
 
-Write-Host "Building Nikrun for VS Code (nikrun.vscode)..." -ForegroundColor Cyan
+Write-Host "Building Nikrun for VS Code (nikrun.nikrun)..." -ForegroundColor Cyan
 Write-Host "  Version:       $VersionTag ($CleanVersion)"
 Write-Host "  OutDir:        $ResolvedOutDir"
 Write-Host "  RunTests:      $RunTests"
@@ -148,7 +148,7 @@ try {
     if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_STEP_SUMMARY)) {
         $sizeKb = [math]::Round((Get-Item $VsixOutPath).Length / 1KB, 1)
         $summaryMd = @(
-            "### Nikrun for VS Code (``nikrun.vscode``) Build"
+            "### Nikrun for VS Code (``nikrun.nikrun``) Build"
             ""
             "| Property | Value |"
             "| :--- | :--- |"

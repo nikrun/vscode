@@ -17,7 +17,7 @@
 
 ---
 
-**Nikrun for VS Code** (`nikrun.vscode`) turns Visual Studio Code into a modern, zero-config **Free Pascal & Object Pascal** IDE. It connects VS Code directly to the standalone **`nik` CLI** ([`nikrun/cli`](https://github.com/nikrun/cli)) and its built-in Language Server (**`nik lsp`**) — eliminating manual compiler path configuration, missing RTL source lookups, and duplicate diagnostic markers.
+**Nikrun for VS Code** (`nikrun.nikrun`) turns Visual Studio Code into a modern, zero-config **Free Pascal & Object Pascal** IDE. It connects VS Code directly to the standalone **`nik` CLI** ([`nikrun/cli`](https://github.com/nikrun/cli)) and its built-in Language Server (**`nik lsp`**) — eliminating manual compiler path configuration, missing RTL source lookups, and duplicate diagnostic markers.
 
 ---
 

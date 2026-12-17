@@ -21,6 +21,8 @@ for (const rel of jsonAssets) {
 }
 
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+assert.strictEqual(pkg.publisher, 'nikrun', 'package.json publisher must be nikrun');
+assert.strictEqual(pkg.name, 'nikrun', 'package.json name must be nikrun (extension ID nikrun.nikrun)');
 assert.strictEqual(pkg.main, './dist/extension.js', 'package.json main must point to ./dist/extension.js');
 assert.strictEqual(pkg.icon, 'images/icon.png', 'package.json icon must point to images/icon.png');
 

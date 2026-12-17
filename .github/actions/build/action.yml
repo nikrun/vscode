@@ -1,5 +1,5 @@
 name: Build and Package Nikrun for VS Code
-description: Encapsulates build, validation, CycloneDX SBOM generation, and VSIX packaging for Nikrun for VS Code (nikrun.vscode)
+description: Encapsulates build, validation, CycloneDX SBOM generation, and VSIX packaging for Nikrun for VS Code (nikrun.nikrun)
 
 inputs:
   clean-version:
