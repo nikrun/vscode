@@ -27,6 +27,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  id-token: write
 
 jobs:
   check-activity:
@@ -134,6 +135,17 @@ jobs:
             --notes-file "./artifacts/nikrun-vscode-${VERSION_TAG}-release-notes.md" \
             $PRERELEASE_FLAG \
             ./artifacts/*
+
+      - name: Publish to Visual Studio Marketplace
+        if: env.CHANNEL == 'stable'
+        shell: bash
+        env:
+          VERSION_TAG: ${{ steps.version.outputs.version_tag }}
+        run: |
+          set -euo pipefail
+          npx --yes @vscode/vsce publish \
+            --oidc \
+            --packagePath "./artifacts/nikrun-vscode-${VERSION_TAG}.vsix"
 
       - name: Auto-Increment Version
         uses: ./build-lib/github-actions/bump-version
