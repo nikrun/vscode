@@ -65,41 +65,19 @@ export function sdkInstallArgs(version: string, target?: string): string[] {
   return ['install', version, '--target', target];
 }
 
-function hostTargetFlags(host?: { readonly os?: string; readonly cpu?: string }): string[] {
-  const osName = (host?.os ?? '').trim();
-  const cpuName = (host?.cpu ?? '').trim();
-  if (osName.length > 0 && cpuName.length > 0) {
-    return ['--os', osName, '--arch', cpuName];
-  }
-  return [];
-}
-
 /** Arguments of `nik sdk` that update an installed Free Pascal compiler. */
-export function compilerUpdateArgs(version: string, host?: { readonly os?: string; readonly cpu?: string }): string[] {
-  return ['update', version, ...hostTargetFlags(host)];
+export function compilerUpdateArgs(version: string): string[] {
+  return ['update', version];
 }
 
 /** Arguments of `nik sdk` that uninstall an installed Free Pascal compiler. */
-export function compilerUninstallArgs(version: string, host?: { readonly os?: string; readonly cpu?: string }): string[] {
-  return ['uninstall', version, ...hostTargetFlags(host)];
+export function compilerUninstallArgs(version: string): string[] {
+  return ['uninstall', version];
 }
 
 /** Arguments of `nik sdk` that uninstall installed Target Units. */
 export function targetUnitsUninstallArgs(version: string, targetTriplet: string): string[] {
   return ['uninstall', version, '--target', targetTriplet];
-}
-
-/** Arguments of `nik sdk` that uninstall installed Cross-Tools. */
-export function crossToolsUninstallArgs(
-  targetOs: string,
-  host?: { readonly os?: string; readonly cpu?: string }
-): string[] {
-  return ['uninstall', '--tools', targetOs, ...hostTargetFlags(host)];
-}
-
-/** Arguments of `nik sdk` that uninstall an installed Sysroot. */
-export function sysrootUninstallArgs(targetTriplet: string): string[] {
-  return ['uninstall', '--sysroot', targetTriplet];
 }
 
 export function formatShortCommit(commit?: string | null): string {

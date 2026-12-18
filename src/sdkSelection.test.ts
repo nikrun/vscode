@@ -4,7 +4,6 @@ import {
   compareSdkPickItems,
   compilerUninstallArgs,
   compilerUpdateArgs,
-  crossToolsUninstallArgs,
   formatShortCommit,
   hostTriplets,
   pickHostRemoteEntry,
@@ -12,7 +11,6 @@ import {
   sdkHostTarget,
   sdkInstallArgs,
   sdkPickItem,
-  sysrootUninstallArgs,
   targetUnitsUninstallArgs
 } from './sdkSelection';
 
@@ -238,40 +236,9 @@ describe('sdkInstallArgs', () => {
 });
 
 describe('SDK maintenance args', () => {
-  it('builds update and uninstall arguments with optional host flags', () => {
+  it('builds update and uninstall arguments cleanly by version and target', () => {
     assert.deepEqual(compilerUpdateArgs('3.3.1'), ['update', '3.3.1']);
-    assert.deepEqual(compilerUpdateArgs('3.2.2', { os: 'win64', cpu: 'x86_64' }), [
-      'update',
-      '3.2.2',
-      '--os',
-      'win64',
-      '--arch',
-      'x86_64'
-    ]);
     assert.deepEqual(compilerUninstallArgs('3.3.1'), ['uninstall', '3.3.1']);
-    assert.deepEqual(compilerUninstallArgs('3.3.1', { os: '', cpu: 'aarch64' }), ['uninstall', '3.3.1']);
-    assert.deepEqual(compilerUninstallArgs('3.3.1', { os: 'linux', cpu: 'aarch64' }), [
-      'uninstall',
-      '3.3.1',
-      '--os',
-      'linux',
-      '--arch',
-      'aarch64'
-    ]);
-  });
-
-  it('builds Target Units, Cross-Tools and Sysroot uninstall arguments', () => {
     assert.deepEqual(targetUnitsUninstallArgs('3.3.1', 'x86_64-linux'), ['uninstall', '3.3.1', '--target', 'x86_64-linux']);
-    assert.deepEqual(crossToolsUninstallArgs('linux'), ['uninstall', '--tools', 'linux']);
-    assert.deepEqual(crossToolsUninstallArgs('linux', { os: 'win64', cpu: 'aarch64' }), [
-      'uninstall',
-      '--tools',
-      'linux',
-      '--os',
-      'win64',
-      '--arch',
-      'aarch64'
-    ]);
-    assert.deepEqual(sysrootUninstallArgs('x86_64-linux'), ['uninstall', '--sysroot', 'x86_64-linux']);
   });
 });

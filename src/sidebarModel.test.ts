@@ -558,7 +558,8 @@ describe('buildSdkTree', () => {
     assert.ok(nodes[3].tooltip?.includes('Channel: `stable`'));
     assert.ok(nodes[3].tooltip?.includes('Update available: `ffeeddcc`'));
     assert.ok(nodes[3].tooltip?.includes('Cross CPUs: aarch64'));
-    assert.deepEqual(nodes[3].updateSpec?.args, ['update', '3.2.2', '--os', 'win64', '--arch', 'x86_64']);
+    assert.deepEqual(nodes[3].updateSpec?.args, ['update', '3.2.2']);
+    assert.deepEqual(nodes[3].uninstallSpec?.args, ['uninstall', '3.2.2']);
 
     assert.equal(nodes[4].label, 'Target Units');
     assert.equal(nodes[4].children?.[0].contextValue, 'nikrun.targetUnits');
@@ -569,10 +570,12 @@ describe('buildSdkTree', () => {
     assert.equal(nodes[5].label, 'Cross-Tools');
     assert.equal(nodes[5].children?.[0].contextValue, 'nikrun.crossTools');
     assert.equal(nodes[5].children?.[0].description, '2.42');
+    assert.equal(nodes[5].children?.[0].uninstallSpec, undefined);
 
     assert.equal(nodes[6].label, 'Sysroots');
     assert.equal(nodes[6].children?.[0].contextValue, 'nikrun.sysroot');
     assert.equal(nodes[6].children?.[0].description, 'debian (2.31) · 2.0 KB');
+    assert.equal(nodes[6].children?.[0].uninstallSpec, undefined);
 
     // Also test active compiler + native missing compiler branch
     const activeNodes = buildSdkTree({

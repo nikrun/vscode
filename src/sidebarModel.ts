@@ -25,9 +25,7 @@ import { Project, projectLocation, projectName } from './projectRoot';
 import {
   compilerUninstallArgs,
   compilerUpdateArgs,
-  crossToolsUninstallArgs,
   formatShortCommit,
-  sysrootUninstallArgs,
   targetUnitsUninstallArgs
 } from './sdkSelection';
 
@@ -594,11 +592,7 @@ function buildCrossToolsNode(tools: InstalledCrossToolsItem): SidebarNode {
     collapsible: 'none',
     contextValue: 'nikrun.crossTools',
     crossTools: tools,
-    revealPath: tools.installPath,
-    uninstallSpec: {
-      label: `${tools.targetOs} Cross-Tools (${tools.host.triplet})`,
-      args: crossToolsUninstallArgs(tools.targetOs, tools.host)
-    }
+    revealPath: tools.installPath
   };
 }
 
@@ -614,11 +608,7 @@ function buildSysrootNode(sysroot: InstalledSysrootItem): SidebarNode {
     collapsible: 'none',
     contextValue: 'nikrun.sysroot',
     sysroot,
-    revealPath: sysroot.installPath,
-    uninstallSpec: {
-      label: `Sysroot ${sysroot.target.triplet}`,
-      args: sysrootUninstallArgs(sysroot.target.triplet)
-    }
+    revealPath: sysroot.installPath
   };
 }
 
@@ -692,12 +682,12 @@ export function buildSdkTree(input: SdkTreeInput): SidebarNode[] {
       updateSpec: hasUpdate
         ? {
             label: `sdk update ${compiler.fpc.version}`,
-            args: compilerUpdateArgs(compiler.fpc.version, compiler.host)
+            args: compilerUpdateArgs(compiler.fpc.version)
           }
         : undefined,
       uninstallSpec: {
         label: `FPC ${compiler.fpc.version} SDK (${compiler.host.triplet})`,
-        args: compilerUninstallArgs(compiler.fpc.version, compiler.host)
+        args: compilerUninstallArgs(compiler.fpc.version)
       }
     });
   }

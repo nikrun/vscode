@@ -509,7 +509,7 @@
         },
         {
           "command": "nikrun.uninstallSdk",
-          "when": "view == nikrun.sdkView && viewItem =~ /^nikrun\\.(compiler|targetUnits|crossTools|sysroot)$/",
+          "when": "view == nikrun.sdkView && viewItem =~ /^nikrun\\.(compiler|targetUnits)$/",
           "group": "2_danger"
         }
       ]
