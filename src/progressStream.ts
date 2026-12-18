@@ -255,22 +255,22 @@ export function summarizeDoneMessage(
 ): string {
   switch (commandKind) {
     case 'sdk-install': {
-      const compilers = Array.isArray(done?.compilers) ? done.compilers : [];
-      const ids = compilers
+      const sdks = Array.isArray(done?.sdks) ? done.sdks : [];
+      const ids = sdks
         .filter((item): item is { id: string } => isRecord(item) && typeof item.id === 'string')
         .map((item) => item.id);
-      const extras =
-        arrayLength(done?.targetUnits) +
-        arrayLength(done?.crossTools) +
-        arrayLength(done?.sysroots);
-      if (ids.length > 0 && extras > 0) {
-        return `Installed SDK: ${ids.join(', ')} (+${extras} SDK component(s)).`;
+      const targets = sdks.reduce<number>(
+        (sum, item) => sum + (isRecord(item) ? arrayLength(item.targets) : 0),
+        0
+      );
+      if (ids.length > 0 && targets > 0) {
+        return `Installed SDK: ${ids.join(', ')} (+${targets} target(s)).`;
       }
       if (ids.length > 0) {
         return `Installed SDK: ${ids.join(', ')}.`;
       }
-      if (extras > 0) {
-        return `Installed ${extras} SDK component(s).`;
+      if (targets > 0) {
+        return `Installed ${targets} SDK target(s).`;
       }
       return 'SDK installation completed.';
     }

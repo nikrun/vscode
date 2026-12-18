@@ -198,7 +198,7 @@ describe('progressStream', () => {
       summarizeDoneMessage('sdk-install', {
         event: 'done',
         success: true,
-        compilers: [{ id: 'fpc-3.3.1' }]
+        sdks: [{ id: 'fpc-3.3.1' }]
       }),
       'Installed SDK: fpc-3.3.1.'
     );
@@ -206,19 +206,17 @@ describe('progressStream', () => {
       summarizeDoneMessage('sdk-install', {
         event: 'done',
         success: true,
-        compilers: [{ id: 'fpc-3.3.1' }],
-        targetUnits: [{ id: 't1' }],
-        crossTools: [{ id: 'ct1' }]
+        sdks: [{ id: 'fpc-3.3.1', targets: ['x86_64-linux', 'aarch64-linux'] }, null]
       }),
-      'Installed SDK: fpc-3.3.1 (+2 SDK component(s)).'
+      'Installed SDK: fpc-3.3.1 (+2 target(s)).'
     );
     assert.equal(
       summarizeDoneMessage('sdk-install', {
         event: 'done',
         success: true,
-        targetUnits: [{ id: 't1' }]
+        sdks: [{ id: null, targets: ['x86_64-linux'] }]
       }),
-      'Installed 1 SDK component(s).'
+      'Installed 1 SDK target(s).'
     );
     assert.equal(summarizeDoneMessage('sdk-install'), 'SDK installation completed.');
 
