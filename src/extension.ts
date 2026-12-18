@@ -111,9 +111,9 @@ async function promptInstallSdkFlow(nikExe: string, preselectedVersion?: string,
     );
 
     const hostTarget = hostTriplets(host)[0];
-    const uniqueVersions = Array.from(new Set(remote.compilers.map((s) => s.fpc.version)));
+    const uniqueVersions = Array.from(new Set(remote.sdks.map((s) => s.fpc.version)));
     const items = uniqueVersions
-      .map((ver) => sdkPickItem(remote.compilers, ver, host))
+      .map((ver) => sdkPickItem(remote.sdks, ver, host))
       .filter((item): item is SdkPickItem => item !== undefined)
       .sort(compareSdkPickItems);
     if (items.length === 0) {
@@ -312,7 +312,7 @@ async function runUpdateSingleSdk(arg?: unknown): Promise<void> {
     await promptMissingCli();
     return;
   }
-  const compilerVer = node?.compiler?.fpc.version;
+  const compilerVer = node?.sdk?.fpc.version;
   await runNikProgressOperation({
     nikExe,
     subArgs: ['sdk', ...spec.args],
@@ -581,7 +581,7 @@ async function checkInitialOnboarding(): Promise<void> {
   }
   try {
     const local = await execNikJson<SdkListResponse>(nikExe, ['sdk', 'list']);
-    if (local.compilers.length === 0) {
+    if (local.sdks.length === 0) {
       const choice = await vscode.window.showInformationMessage(
         'Nikrun: No Free Pascal SDK (compiler, units, and RTL sources) is installed yet. Would you like to install one now?',
         'Install SDK'

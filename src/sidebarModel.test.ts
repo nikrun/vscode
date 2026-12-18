@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { InstalledCompilerItem, PackageItem, SdkListResponse } from './cli';
+import type { InstalledSdkItem, PackageItem, SdkListResponse } from './cli';
 import { ManifestInfo, RecursiveManifestEntry } from './manifestInfo';
 import { Project } from './projectRoot';
 import { buildDependenciesTree, buildProjectsTree, buildSdkTree, formatByteSize } from './sidebarModel';
@@ -56,7 +56,7 @@ function pkg(overrides: Partial<PackageItem> = {}): PackageItem {
   };
 }
 
-function compiler(overrides: Partial<InstalledCompilerItem> = {}): InstalledCompilerItem {
+function sdk(overrides: Partial<InstalledSdkItem> = {}): InstalledSdkItem {
   return {
     id: 'nikrun-fpc-sdk-3.3.1-2e31804e-aarch64-win64',
     channel: 'insider',
@@ -462,10 +462,10 @@ describe('buildDependenciesTree', () => {
 describe('buildSdkTree', () => {
   it('handles missing CLI, errors and empty SDK list', () => {
     assert.equal(buildSdkTree({ nikMissing: true })[0].label, 'Nikrun CLI (nik) not found');
-    assert.equal(buildSdkTree({ nikMissing: false, error: 'bad json' })[0].label, 'Failed to list SDK components');
+    assert.equal(buildSdkTree({ nikMissing: false, error: 'bad json' })[0].label, 'Failed to list SDKs');
     assert.deepEqual(buildSdkTree({ nikMissing: false }), []);
     assert.deepEqual(
-      buildSdkTree({ nikMissing: false, sdkList: { nikrunHome: '~/.nikrun', compilers: [] } }),
+      buildSdkTree({ nikMissing: false, sdkList: { nikrunHome: '~/.nikrun', sdks: [] } }),
       []
     );
   });
@@ -474,60 +474,29 @@ describe('buildSdkTree', () => {
     const sdkList: SdkListResponse = {
       nikrunHome: 'C:\\Users\\dev\\.nikrun',
       totalSizeBytes: 1_000_000,
-      compilers: [
-        compiler({
+      sdks: [
+        sdk({
           id: 'nikrun-fpc-sdk-3.2.2-0d122c49-x86_64-win64',
           channel: 'stable',
           fpc: { version: '3.2.2' },
           git: { ref: 'release_3_2_2', commit: '0d122c49534b' },
           host: { os: 'win64', cpu: 'x86_64', triplet: 'x86_64-win64' },
           crossCpus: ['aarch64'],
+          targets: ['x86_64-linux', 'aarch64-linux'],
           updateAvailable: true,
           latestCommit: 'ffeeddcc1122',
           sizeBytes: undefined,
           builtAtUtc: undefined
         }),
-        compiler({
+        sdk({
           id: 'nikrun-fpc-sdk-3.3.1-2e31804e-aarch64-win64',
           fpc: { version: '3.3.1' }
         }),
-        compiler({
+        sdk({
           id: 'nikrun-fpc-sdk-3.3.1-old-x86_64-linux',
           fpc: { version: '3.3.1' },
           host: { os: 'linux', cpu: 'x86_64', triplet: 'x86_64-linux' }
         })
-      ],
-      targetUnits: [
-        {
-          id: 'target-3.3.1-x86_64-linux',
-          channel: 'insider',
-          fpc: { version: '3.3.1' },
-          git: { commit: '11223344' },
-          target: { os: 'linux', cpu: 'x86_64', triplet: 'x86_64-linux' },
-          installPath: 'C:\\Users\\dev\\.nikrun\\sdk\\targetunits\\linux',
-          sizeBytes: 1024 * 1024
-        }
-      ],
-      crossTools: [
-        {
-          id: 'tools-linux',
-          version: '2.42',
-          host: { os: 'win64', cpu: 'aarch64', triplet: 'aarch64-win64' },
-          targetOs: 'linux',
-          targets: ['x86_64-linux'],
-          installPath: 'C:\\Users\\dev\\.nikrun\\sdk\\crosstools\\linux',
-          sizeBytes: undefined
-        }
-      ],
-      sysroots: [
-        {
-          id: 'sysroot-x86_64-linux',
-          baseline: '2.31',
-          distro: 'debian',
-          target: { os: 'linux', cpu: 'x86_64', triplet: 'x86_64-linux' },
-          installPath: 'C:\\Users\\dev\\.nikrun\\sdk\\sysroots\\x86_64-linux',
-          sizeBytes: 2048
-        }
       ]
     };
 
@@ -538,7 +507,7 @@ describe('buildSdkTree', () => {
     });
 
     assert.equal(nodes[0].id, 'sdk:missing-required');
-    assert.equal(nodes[0].contextValue, 'nikrun.compiler.missing');
+    assert.equal(nodes[0].contextValue, 'nikrun.sdk.missing');
     assert.equal(nodes[0].tooltip, 'Click to install Free Pascal 3.3.1 SDK (x86_64-linux)');
     assert.equal(nodes[0].command?.title, 'Install SDK');
     assert.deepEqual(nodes[0].command?.arguments, ['3.3.1', 'x86_64-linux']);
@@ -548,10 +517,10 @@ describe('buildSdkTree', () => {
     assert.ok(nodes[1].description?.startsWith('insider · aarch64-win64'));
     assert.ok(nodes[1].tooltip?.includes('Channel: `insider`'));
     assert.equal(nodes[1].icon, 'tools');
-    assert.equal(nodes[1].contextValue, 'nikrun.compiler');
+    assert.equal(nodes[1].contextValue, 'nikrun.sdk');
     assert.equal(nodes[1].uninstallSpec?.label, 'FPC 3.3.1 SDK (aarch64-win64)');
     assert.equal(nodes[2].label, 'FPC 3.3.1');
-    assert.equal(nodes[3].contextValue, 'nikrun.compiler.update');
+    assert.equal(nodes[3].contextValue, 'nikrun.sdk.update');
     assert.equal(nodes[3].icon, 'arrow-circle-up');
     assert.ok(nodes[3].description?.startsWith('stable · x86_64-win64'));
     assert.ok(nodes[3].description?.includes('update available'));
@@ -561,26 +530,21 @@ describe('buildSdkTree', () => {
     assert.deepEqual(nodes[3].updateSpec?.args, ['update', '3.2.2']);
     assert.deepEqual(nodes[3].uninstallSpec?.args, ['uninstall', '3.2.2']);
 
-    assert.equal(nodes[4].label, 'Target Units');
-    assert.equal(nodes[4].children?.[0].contextValue, 'nikrun.targetUnits');
-    assert.equal(nodes[4].children?.[0].description, 'insider · 11223344 · 1.0 MB');
-    assert.ok(nodes[4].children?.[0].tooltip?.includes('Channel: `insider`'));
-    assert.deepEqual(nodes[4].children?.[0].uninstallSpec?.args, ['uninstall', '3.3.1', '--target', 'x86_64-linux']);
-
-    assert.equal(nodes[5].label, 'Cross-Tools');
-    assert.equal(nodes[5].children?.[0].contextValue, 'nikrun.crossTools');
-    assert.equal(nodes[5].children?.[0].description, '2.42');
-    assert.equal(nodes[5].children?.[0].uninstallSpec, undefined);
-
-    assert.equal(nodes[6].label, 'Sysroots');
-    assert.equal(nodes[6].children?.[0].contextValue, 'nikrun.sysroot');
-    assert.equal(nodes[6].children?.[0].description, 'debian (2.31) · 2.0 KB');
-    assert.equal(nodes[6].children?.[0].uninstallSpec, undefined);
+    assert.equal(nodes.length, 4);
+    assert.equal(nodes[3].collapsible, 'collapsed');
+    assert.ok(nodes[3].tooltip?.includes('Targets: x86_64-linux, aarch64-linux'));
+    assert.equal(nodes[1].collapsible, 'none');
+    assert.equal(nodes[1].children, undefined);
+    const targetNodes = nodes[3].children ?? [];
+    assert.equal(targetNodes.length, 2);
+    assert.equal(targetNodes[0].label, 'x86_64-linux');
+    assert.equal(targetNodes[0].contextValue, 'nikrun.sdkTarget');
+    assert.deepEqual(targetNodes[0].uninstallSpec?.args, ['uninstall', '3.2.2', '--target', 'x86_64-linux']);
 
     // Also test active compiler + native missing compiler branch
     const activeNodes = buildSdkTree({
       nikMissing: false,
-      sdkList: { nikrunHome: '~/.nikrun', compilers: [compiler()] },
+      sdkList: { nikrunHome: '~/.nikrun', sdks: [sdk()] },
       activeManifest: manifest()
     });
     assert.equal(activeNodes[0].icon, 'pass-filled');
@@ -589,7 +553,7 @@ describe('buildSdkTree', () => {
 
     const nativeMissing = buildSdkTree({
       nikMissing: false,
-      sdkList: { nikrunHome: '~/.nikrun', compilers: [] },
+      sdkList: { nikrunHome: '~/.nikrun', sdks: [] },
       activeManifest: manifest({}, { sdkInstalled: false, sdkId: null })
     });
     assert.deepEqual(nativeMissing[0].command?.arguments, ['3.3.1']);

@@ -4,10 +4,7 @@
  */
 
 import type {
-  InstalledCompilerItem,
-  InstalledCrossToolsItem,
-  InstalledSysrootItem,
-  InstalledTargetUnitsItem,
+  InstalledSdkItem,
   PackageItem,
   SdkListResponse
 } from './cli';
@@ -57,10 +54,8 @@ export interface SidebarNode {
   readonly manifestPath?: string;
   readonly profile?: string;
   readonly packageItem?: PackageItem;
-  readonly compiler?: InstalledCompilerItem;
-  readonly targetUnits?: InstalledTargetUnitsItem;
-  readonly crossTools?: InstalledCrossToolsItem;
-  readonly sysroot?: InstalledSysrootItem;
+  readonly sdk?: InstalledSdkItem;
+  readonly sdkTarget?: string;
   readonly revealPath?: string;
   readonly uninstallSpec?: SidebarSpec;
   readonly updateSpec?: SidebarSpec;
@@ -535,16 +530,19 @@ export function buildDependenciesTree(input: DependenciesTreeInput): SidebarNode
   return nodes;
 }
 
-function compilerTooltip(compiler: InstalledCompilerItem): string {
+function sdkTooltip(compiler: InstalledSdkItem): string {
   const lines = [
     `**${compiler.id}**`,
-    `FPC: \`${compiler.fpc.version}\``,
+    `FPC (compiler): \`${compiler.fpc.version}\``,
     `Channel: \`${compiler.channel}\``,
     `Host: \`${compiler.host.triplet}\``,
     `Commit: \`${formatShortCommit(compiler.git.commit)}\``
   ];
   if (compiler.updateAvailable && compiler.latestCommit) {
     lines.push(`Update available: \`${formatShortCommit(compiler.latestCommit)}\``);
+  }
+  if (compiler.targets && compiler.targets.length > 0) {
+    lines.push(`Targets: ${compiler.targets.join(', ')}`);
   }
   if (compiler.crossCpus && compiler.crossCpus.length > 0) {
     lines.push(`Cross CPUs: ${compiler.crossCpus.join(', ')}`);
@@ -560,55 +558,20 @@ function compilerTooltip(compiler: InstalledCompilerItem): string {
   return lines.join('\n\n');
 }
 
-function buildTargetUnitsNode(units: InstalledTargetUnitsItem): SidebarNode {
-  const size = formatByteSize(units.sizeBytes);
-  const desc = [units.channel, formatShortCommit(units.git.commit), size].filter((s) => s.length > 0).join(' · ');
+function buildSdkTargetNode(sdk: InstalledSdkItem, target: string): SidebarNode {
   return {
-    id: `target-units:${units.id}`,
-    label: `FPC ${units.fpc.version} (${units.target.triplet})`,
-    description: desc,
-    tooltip: `**${units.id}**\n\nChannel: \`${units.channel}\`\n\nTarget: \`${units.target.triplet}\`\n\nPath: \`${units.installPath}\``,
+    id: `sdk-target:${sdk.id}:${target}`,
+    label: target,
+    description: 'target',
+    tooltip: `Target \`${target}\` of **${sdk.id}**`,
     icon: 'globe',
     collapsible: 'none',
-    contextValue: 'nikrun.targetUnits',
-    targetUnits: units,
-    revealPath: units.installPath,
+    contextValue: 'nikrun.sdkTarget',
+    sdkTarget: target,
     uninstallSpec: {
-      label: `Target Units FPC ${units.fpc.version} (${units.target.triplet})`,
-      args: targetUnitsUninstallArgs(units.fpc.version, units.target.triplet)
+      label: `FPC ${sdk.fpc.version} target ${target}`,
+      args: targetUnitsUninstallArgs(sdk.fpc.version, target)
     }
-  };
-}
-
-function buildCrossToolsNode(tools: InstalledCrossToolsItem): SidebarNode {
-  const size = formatByteSize(tools.sizeBytes);
-  const desc = [tools.version, size].filter((s) => s.length > 0).join(' · ');
-  return {
-    id: `cross-tools:${tools.id}`,
-    label: `${tools.targetOs} Cross-Tools`,
-    description: desc,
-    tooltip: `**${tools.id}**\n\nHost: \`${tools.host.triplet}\`\n\nTargets: ${tools.targets.join(', ')}\n\nPath: \`${tools.installPath}\``,
-    icon: 'wrench',
-    collapsible: 'none',
-    contextValue: 'nikrun.crossTools',
-    crossTools: tools,
-    revealPath: tools.installPath
-  };
-}
-
-function buildSysrootNode(sysroot: InstalledSysrootItem): SidebarNode {
-  const size = formatByteSize(sysroot.sizeBytes);
-  const desc = [`${sysroot.distro} (${sysroot.baseline})`, size].filter((s) => s.length > 0).join(' · ');
-  return {
-    id: `sysroot:${sysroot.id}`,
-    label: sysroot.target.triplet,
-    description: desc,
-    tooltip: `**${sysroot.id}**\n\nDistro: ${sysroot.distro} (${sysroot.baseline})\n\nPath: \`${sysroot.installPath}\``,
-    icon: 'library',
-    collapsible: 'none',
-    contextValue: 'nikrun.sysroot',
-    sysroot,
-    revealPath: sysroot.installPath
   };
 }
 
@@ -621,7 +584,7 @@ export function buildSdkTree(input: SdkTreeInput): SidebarNode[] {
     return [
       {
         id: 'sdk:error',
-        label: 'Failed to list SDK components',
+        label: 'Failed to list SDKs',
         description: input.error,
         tooltip: input.error,
         icon: 'error',
@@ -643,7 +606,7 @@ export function buildSdkTree(input: SdkTreeInput): SidebarNode[] {
       icon: 'warning',
       iconColor: 'problemsWarningIcon.foreground',
       collapsible: 'none',
-      contextValue: 'nikrun.compiler.missing',
+      contextValue: 'nikrun.sdk.missing',
       command: {
         command: 'nikrun.installSdk',
         title: 'Install SDK',
@@ -652,16 +615,17 @@ export function buildSdkTree(input: SdkTreeInput): SidebarNode[] {
     });
   }
 
-  const compilers = [...(input.sdkList?.compilers ?? [])].sort(
+  const sdks = [...(input.sdkList?.sdks ?? [])].sort(
     (a, b) => b.fpc.version.localeCompare(a.fpc.version) || a.host.triplet.localeCompare(b.host.triplet)
   );
-  for (const compiler of compilers) {
-    const isActive = resolved?.sdkId === compiler.id;
-    const hasUpdate = compiler.updateAvailable === true;
+  for (const sdk of sdks) {
+    const targets = sdk.targets ?? [];
+    const isActive = resolved?.sdkId === sdk.id;
+    const hasUpdate = sdk.updateAvailable === true;
     const description = [
-      compiler.channel,
-      compiler.host.triplet,
-      formatShortCommit(compiler.git.commit),
+      sdk.channel,
+      sdk.host.triplet,
+      formatShortCommit(sdk.git.commit),
       isActive ? 'active' : undefined,
       hasUpdate ? 'update available' : undefined
     ]
@@ -669,62 +633,27 @@ export function buildSdkTree(input: SdkTreeInput): SidebarNode[] {
       .join(' · ');
 
     nodes.push({
-      id: `compiler:${compiler.id}`,
-      label: `FPC ${compiler.fpc.version}`,
+      id: `sdk:${sdk.id}`,
+      label: `FPC ${sdk.fpc.version}`,
       description,
-      tooltip: compilerTooltip(compiler),
+      tooltip: sdkTooltip(sdk),
       icon: hasUpdate ? 'arrow-circle-up' : isActive ? 'pass-filled' : 'tools',
       iconColor: hasUpdate ? 'charts.yellow' : isActive ? 'charts.green' : undefined,
-      collapsible: 'none',
-      contextValue: hasUpdate ? 'nikrun.compiler.update' : 'nikrun.compiler',
-      compiler,
-      revealPath: compiler.installPath,
+      collapsible: targets.length > 0 ? 'collapsed' : 'none',
+      children: targets.length > 0 ? targets.map((t) => buildSdkTargetNode(sdk, t)) : undefined,
+      contextValue: hasUpdate ? 'nikrun.sdk.update' : 'nikrun.sdk',
+      sdk,
+      revealPath: sdk.installPath,
       updateSpec: hasUpdate
         ? {
-            label: `sdk update ${compiler.fpc.version}`,
-            args: compilerUpdateArgs(compiler.fpc.version)
+            label: `sdk update ${sdk.fpc.version}`,
+            args: compilerUpdateArgs(sdk.fpc.version)
           }
         : undefined,
       uninstallSpec: {
-        label: `FPC ${compiler.fpc.version} SDK (${compiler.host.triplet})`,
-        args: compilerUninstallArgs(compiler.fpc.version)
+        label: `FPC ${sdk.fpc.version} SDK (${sdk.host.triplet})`,
+        args: compilerUninstallArgs(sdk.fpc.version)
       }
-    });
-  }
-
-  const targetUnits = input.sdkList?.targetUnits ?? [];
-  if (targetUnits.length > 0) {
-    nodes.push({
-      id: 'sdk:group:target-units',
-      label: 'Target Units',
-      description: String(targetUnits.length),
-      icon: 'globe',
-      collapsible: 'collapsed',
-      children: targetUnits.map(buildTargetUnitsNode)
-    });
-  }
-
-  const crossTools = input.sdkList?.crossTools ?? [];
-  if (crossTools.length > 0) {
-    nodes.push({
-      id: 'sdk:group:cross-tools',
-      label: 'Cross-Tools',
-      description: String(crossTools.length),
-      icon: 'wrench',
-      collapsible: 'collapsed',
-      children: crossTools.map(buildCrossToolsNode)
-    });
-  }
-
-  const sysroots = input.sdkList?.sysroots ?? [];
-  if (sysroots.length > 0) {
-    nodes.push({
-      id: 'sdk:group:sysroots',
-      label: 'Sysroots',
-      description: String(sysroots.length),
-      icon: 'library',
-      collapsible: 'collapsed',
-      children: sysroots.map(buildSysrootNode)
     });
   }
 

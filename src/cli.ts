@@ -28,7 +28,7 @@ export interface PlatformTriplet {
   triplet: string;
 }
 
-export interface InstalledCompilerItem {
+export interface InstalledSdkItem {
   id: string;
   channel: SdkChannel;
   fpc: { version: string };
@@ -40,55 +40,23 @@ export interface InstalledCompilerItem {
   sizeBytes?: number;
   updateAvailable?: boolean;
   latestCommit?: string | null;
+  /** Installed target triplets (e.g. `x86_64-linux`). */
+  targets?: string[];
 }
 
-export interface InstalledTargetUnitsItem {
-  id: string;
-  channel: SdkChannel;
-  fpc: { version: string };
-  git: { ref?: string; commit?: string | null };
-  target: PlatformTriplet;
-  builtAtUtc?: string;
-  installPath: string;
-  sizeBytes?: number;
-}
-
-export interface InstalledCrossToolsItem {
-  id: string;
-  version: string;
-  host: PlatformTriplet;
-  targetOs: string;
-  targets: string[];
-  builtAtUtc?: string;
-  installPath: string;
-  sizeBytes?: number;
-}
-
-export interface InstalledSysrootItem {
-  id: string;
-  baseline: string;
-  distro: string;
-  target: PlatformTriplet;
-  dynamicLinker?: string;
-  builtAtUtc?: string;
-  installPath: string;
-  sizeBytes?: number;
-}
-
-export interface RemoteCompilerItem extends RemoteCompilerEntry {
+export interface RemoteSdkItem extends RemoteCompilerEntry {
   id: string;
   host: PlatformTriplet;
   sizeBytes: number;
   installedId?: string | null;
+  /** Available target triplets. */
+  targets?: string[];
 }
 
 export interface SdkListResponse {
   nikrunHome: string;
   totalSizeBytes?: number;
-  compilers: InstalledCompilerItem[];
-  targetUnits?: InstalledTargetUnitsItem[];
-  crossTools?: InstalledCrossToolsItem[];
-  sysroots?: InstalledSysrootItem[];
+  sdks: InstalledSdkItem[];
 }
 
 export interface PackageItem {
@@ -128,7 +96,7 @@ export interface InitProjectResponse {
 
 export interface RemoteSdkListResponse {
   releaseTag: string;
-  compilers: RemoteCompilerItem[];
+  sdks: RemoteSdkItem[];
 }
 
 function nikrunSetting(key: string): string {
@@ -344,7 +312,7 @@ export async function queryWorkspaceManifests(
   );
 }
 
-/** `nik sdk list --json`: installed SDK components (Compilers, Target Units, Cross-Tools, Sysroots) in `~/.nikrun/sdk`. */
+/** `nik sdk list --json`: installed SDKs (each with its installed targets) in `~/.nikrun/sdk`. */
 export function querySdkList(nikExe: string): Promise<SdkListResponse> {
   return execNikJson<SdkListResponse>(nikExe, ['sdk', 'list']);
 }

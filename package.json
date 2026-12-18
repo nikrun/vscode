@@ -489,27 +489,27 @@
         },
         {
           "command": "nikrun.updateSingleSdk",
-          "when": "view == nikrun.sdkView && viewItem == nikrun.compiler.update",
+          "when": "view == nikrun.sdkView && viewItem == nikrun.sdk.update",
           "group": "inline@1"
         },
         {
           "command": "nikrun.revealPath",
-          "when": "view == nikrun.sdkView && viewItem == nikrun.compiler.update",
+          "when": "view == nikrun.sdkView && viewItem == nikrun.sdk.update",
           "group": "1_actions"
         },
         {
           "command": "nikrun.uninstallSdk",
-          "when": "view == nikrun.sdkView && viewItem == nikrun.compiler.update",
+          "when": "view == nikrun.sdkView && viewItem == nikrun.sdk.update",
           "group": "2_danger"
         },
         {
           "command": "nikrun.revealPath",
-          "when": "view == nikrun.sdkView && viewItem =~ /^nikrun\\.(compiler|targetUnits|crossTools|sysroot)$/",
+          "when": "view == nikrun.sdkView && viewItem =~ /^nikrun\\.(sdk|sdkTarget)$/",
           "group": "inline@1"
         },
         {
           "command": "nikrun.uninstallSdk",
-          "when": "view == nikrun.sdkView && viewItem =~ /^nikrun\\.(compiler|targetUnits)$/",
+          "when": "view == nikrun.sdkView && viewItem =~ /^nikrun\\.(sdk|sdkTarget)$/",
           "group": "2_danger"
         }
       ]
