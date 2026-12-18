@@ -6,7 +6,7 @@
  * (`<cpu>-<os>`, on Windows ARM64 falling back to `x86_64-win64` when there is no native build).
  * Its host CPU is the native CPU on Windows (also when the process runs emulated) and the CPU of
  * the `nik` binary itself elsewhere. `nik` reports neither in JSON, so the extension derives it the
- * same way: from the Windows environment, else from `nik version --json`.
+ * same way: from the Windows environment, else from `nik self version --json`.
  */
 
 /** Release channel of a prebuilt Free Pascal SDK component. */
@@ -39,7 +39,7 @@ export interface SdkHostProbe {
   readonly arch: string;
   /** `process.env`. */
   readonly env: Readonly<Record<string, string | undefined>>;
-  /** The response of `nik version --json` (`os`, `cpu` of the binary), undefined when it failed. */
+  /** The response of `nik self version --json` (`os`, `cpu` of the binary), undefined when it failed. */
   readonly nikVersion?: { readonly os?: unknown; readonly cpu?: unknown };
 }
 

@@ -359,13 +359,13 @@ export function queryPackages(nikExe: string, manifestPath: string, profile: str
 }
 
 /**
- * The target `nik sdk install` uses on this machine (see sdkSelection.ts). Asks `nik version --json`
+ * The target `nik sdk install` uses on this machine (see sdkSelection.ts). Asks `nik self version --json`
  * for the CPU of the binary; without an answer the extension host's own platform is used.
  */
 export async function queryNikHostTarget(nikExe: string): Promise<HostTarget> {
   let nikVersion: { os?: unknown; cpu?: unknown } | undefined;
   try {
-    nikVersion = await execNikJson<{ os?: unknown; cpu?: unknown }>(nikExe, ['version']);
+    nikVersion = await execNikJson<{ os?: unknown; cpu?: unknown }>(nikExe, ['self', 'version']);
   } catch {
     nikVersion = undefined;
   }
