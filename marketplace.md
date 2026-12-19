@@ -6,7 +6,7 @@
 
 ---
 
-**Nikrun — Free Pascal & Object Pascal** (`nikrun.nikrun`) turns Visual Studio Code into a modern, zero-config **Free Pascal & Object Pascal** IDE powered by the standalone [`nik` CLI](https://nikrun.dev/docs/installation). Every feature — editor intelligence (`nik lsp`), `F5` debugging (`nik dap`), instant builds (`nik build`), Test Explorer & code coverage (`nik test`), and VS Code Chat tools (`nik mcp`) — reads `nik.yaml` and `nik.lock` directly with zero manual path setup.
+**Nikrun — Free Pascal & Object Pascal** turns Visual Studio Code into a modern, zero-config **Free Pascal & Object Pascal** IDE powered by the standalone [nik CLI](https://nikrun.dev/docs/installation). Editor intelligence, F5 debugging, instant builds, Test Explorer & code coverage, and VS Code Chat tools all read your `nik.yaml` directly — with zero manual path setup.
 
 ---
 
@@ -27,9 +27,9 @@
 
 ### Code Intelligence & `nik.yaml` Authoring (`nik lsp`)
 
-- Live Free Pascal compiler diagnostics (`ppc* -Cn`) as you type, including unsaved buffers and Project Check on Save.
-- `Go to Definition` across project units, cached packages, and bundled Free Pascal RTL & package sources, plus PasDoc & compiler-directive hovers, completion, semantic highlighting, inactive `{$IFDEF}` dimming, and inlay hints.
-- First-class `nik.yaml` validation, completion, hover flag mappings, and `nik.lock` status without third-party YAML extensions.
+- Live Free Pascal compiler diagnostics as you type, including unsaved changes and Project Check on Save.
+- Go to Definition across project units, cached packages, and bundled Free Pascal RTL & package sources, plus PasDoc & compiler-directive hovers, completion, semantic highlighting, inactive `{$IFDEF}` dimming, and inlay hints.
+- First-class `nik.yaml` validation, completion, and hover flag mappings without third-party YAML extensions.
 
 [![vscode-dark](https://nikrun.dev/docs-shots/vscode-dark-poster.webp)](https://nikrun.dev/docs-shots/vscode-dark.mp4)
 
