@@ -31,26 +31,26 @@
 - `Go to Definition` across project units, cached packages, and bundled Free Pascal RTL & package sources, plus PasDoc & compiler-directive hovers, completion, semantic highlighting, inactive `{$IFDEF}` dimming, and inlay hints.
 - First-class `nik.yaml` validation, completion, hover flag mappings, and `nik.lock` status without third-party YAML extensions.
 
-<video src="https://nikrun.dev/docs-shots/vscode-dark.mp4" poster="https://nikrun.dev/docs-shots/vscode-dark-poster.png" width="100%" autoplay loop muted playsinline controls></video>
+[![vscode-dark](https://nikrun.dev/docs-shots/vscode-dark-poster.webp)](https://nikrun.dev/docs-shots/vscode-dark.mp4)
 
 ### Activity Bar Sidebar & Profile Switching
 
 - Dedicated **Nikrun** sidebar (**Projects**, **Dependencies**, **SDK**) and unobtrusive `{}` Language Status menu to switch active projects and `nik.yaml` profiles (`debug`, `release`, custom), build with `Ctrl+Shift+B` (`Cmd+Shift+B`), fetch/update packages, and install or update Free Pascal SDK components.
 
-<video src="https://nikrun.dev/docs-shots/vscode-sidebar-dark.mp4" poster="https://nikrun.dev/docs-shots/vscode-sidebar-dark-poster.png" width="100%" autoplay loop muted playsinline controls></video>
+[![vscode-sidebar-dark](https://nikrun.dev/docs-shots/vscode-sidebar-dark-poster.webp)](https://nikrun.dev/docs-shots/vscode-sidebar-dark.mp4)
 
 ### Zero-Config `F5` Debugging (`nik dap`)
 
 - Press `F5` without a `launch.json` to build and debug the active profile across Windows, Linux, and macOS — with conditional & hit-count breakpoints, call stacks, structured Pascal variable inspection (records, classes, arrays, sets, pointers), watch expressions, and breaking on raised Pascal exceptions.
 
-<video src="https://nikrun.dev/docs-shots/vscode-debugging-dark.mp4" poster="https://nikrun.dev/docs-shots/vscode-debugging-breakpoint-dark.png" width="100%" autoplay loop muted playsinline controls></video>
+[![vscode-debugging-dark](https://nikrun.dev/docs-shots/vscode-debugging-dark-poster.webp)](https://nikrun.dev/docs-shots/vscode-debugging-dark.mp4)
 
 ### Test Explorer, Continuous Run & Code Coverage (`nik test`)
 
 - Native VS Code Test Explorer (`Unit → Class → Method`) with editor gutter controls, side-by-side `AssertEquals` diffs, clickable stack traces, `heaptrc` leak checks, **Debug Tests**, **Continuous Run** watch mode on save, and native **Test Coverage** with inline hit counts and per-test attribution.
 - Automatic `nik mcp` registration for VS Code Chat in Nikrun workspaces.
 
-<video src="https://nikrun.dev/docs-shots/vscode-testing-dark.mp4" poster="https://nikrun.dev/docs-shots/vscode-testing-dark-poster.png" width="100%" autoplay loop muted playsinline controls></video>
+[![vscode-testing-dark](https://nikrun.dev/docs-shots/vscode-testing-dark-poster.webp)](https://nikrun.dev/docs-shots/vscode-testing-dark.mp4)
 
 ---
 
