@@ -12,7 +12,7 @@
 
 ## Quick Start
 
-1. **Install the `nik` CLI** (`0.6.0` or newer, user scope `~/.nikrun` — no administrator or `root` rights required):
+1. **Install the `nik` CLI** (user scope `~/.nikrun` — no administrator or `root` rights required):
    - **Windows (WinGet or PowerShell):** `winget install Nikrun.Cli` · `irm https://nikrun.dev/install.ps1 | iex`
    - **Linux & macOS:** `curl -fsSL https://nikrun.dev/install.sh | bash`
 2. **Install a Free Pascal Compiler** (or let VS Code offer one-click installation when you open a project):
