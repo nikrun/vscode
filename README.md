@@ -65,6 +65,6 @@ For installation instructions, feature guides, `launch.json` / task configuratio
 
 Copyright (c) 2026 The Nikrun Contributors.
 
-Licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`) — see [LICENSE](./LICENSE).
+Licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`) — see [LICENSE](./LICENSE) · [Privacy Policy](https://nikrun.dev/docs/reference/privacy).
 
 > **Note on Projects Built with Nikrun:** Using `nik` or **Nikrun for VS Code** to initialize (`nik init`), analyze (`nik lsp`), debug (`nik dap`), test (`nik test`), or compile (`nik build`) your own Free Pascal & Object Pascal applications, libraries, or packages imposes **no** licensing restrictions on your source code or compiled binaries.
