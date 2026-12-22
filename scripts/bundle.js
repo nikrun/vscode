@@ -9,13 +9,13 @@ const watch = args.includes('--watch');
 const rootDir = path.resolve(__dirname, '..');
 const versionFile = path.join(rootDir, 'version.txt');
 
-let versionTag = (process.env.NIKRUN_VERSION_TAG || '').trim();
-if (!versionTag) {
+let buildVersion = (process.env.NIKRUN_VERSION || '').trim().replace(/^[vV]/, '');
+if (!buildVersion) {
   let baseVer = '0.1.0';
   if (fs.existsSync(versionFile)) {
-    baseVer = fs.readFileSync(versionFile, 'utf8').trim().replace(/^v/, '');
+    baseVer = fs.readFileSync(versionFile, 'utf8').trim().replace(/^[vV]/, '');
   }
-  versionTag = `v${baseVer}-build.0-channel.dev`;
+  buildVersion = `${baseVer}-dev.0`;
 }
 
 /** @type {import('esbuild').BuildOptions} */
@@ -30,7 +30,7 @@ const buildOptions = {
   sourcemap: true,
   outfile: path.join(rootDir, 'dist', 'extension.js'),
   define: {
-    __NIKRUN_VERSION__: JSON.stringify(versionTag)
+    __NIKRUN_VERSION__: JSON.stringify(buildVersion)
   },
   logLevel: 'info'
 };

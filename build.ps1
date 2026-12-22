@@ -25,6 +25,7 @@ $RootDir = $PSScriptRoot
 Import-Module (Join-Path $RootDir "build-lib/ps-modules/Common/Common.psd1") -Force
 
 $resolvedVersion = Resolve-BuildVersion -RootDir $RootDir -Version $Version
+$BuildVersion    = $resolvedVersion.Version
 $VersionTag      = $resolvedVersion.VersionTag
 $CleanVersion    = $resolvedVersion.CleanVersion
 
@@ -42,13 +43,13 @@ if (-not (Test-Path $ResolvedOutDir)) {
 }
 
 Write-Host "Building Nikrun for VS Code (nikrun.nikrun)..." -ForegroundColor Cyan
-Write-Host "  Version:       $VersionTag ($CleanVersion)"
+Write-Host "  Version:       $BuildVersion (tag $VersionTag)"
 Write-Host "  OutDir:        $ResolvedOutDir"
 Write-Host "  RunTests:      $RunTests"
 Write-Host "  GenerateSpecs: $GenerateSpecs"
 
 Push-Location $RootDir
-$prevEnvVersion = $env:NIKRUN_VERSION_TAG
+$prevEnvVersion = $env:NIKRUN_VERSION
 $pkgPath        = Join-Path $RootDir "package.json"
 $lockPath       = Join-Path $RootDir "package-lock.json"
 $origPkgRaw     = [System.IO.File]::ReadAllText($pkgPath)
@@ -56,7 +57,7 @@ $origLockRaw    = if (Test-Path $lockPath) { [System.IO.File]::ReadAllText($lock
 $mutatedPkg     = $false
 
 try {
-    $env:NIKRUN_VERSION_TAG = $VersionTag
+    $env:NIKRUN_VERSION = $BuildVersion
 
     if ($RunTests) {
         Write-Host "  -> Running build-lib Pester tests..."
@@ -152,7 +153,7 @@ try {
             ""
             "| Property | Value |"
             "| :--- | :--- |"
-            "| **Version** | ``$VersionTag`` |"
+            "| **Version** | ``$BuildVersion`` (tag ``$VersionTag``) |"
             "| **VSIX** | ``$VsixName`` ($sizeKb KB) |"
             "| **SHA-256** | ``$VsixSha256`` |"
             ""
@@ -162,7 +163,7 @@ try {
 
     Write-Host "Build complete: $VsixOutPath" -ForegroundColor Green
 } finally {
-    $env:NIKRUN_VERSION_TAG = $prevEnvVersion
+    $env:NIKRUN_VERSION = $prevEnvVersion
     if ($mutatedPkg) {
         [System.IO.File]::WriteAllText($pkgPath, $origPkgRaw, [System.Text.UTF8Encoding]::new($false))
         if ($null -ne $origLockRaw) {

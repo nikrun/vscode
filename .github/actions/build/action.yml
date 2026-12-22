@@ -7,7 +7,7 @@ inputs:
     required: false
     default: ''
   version-tag:
-    description: 'Explicit version tag string (e.g., v0.1.0-build.42-channel.insider). If empty, calculated automatically.'
+    description: 'Explicit version tag string (e.g., v0.1.0-insider.42 or v0.1.0). If empty, calculated automatically.'
     required: false
     default: ''
   channel:
@@ -66,7 +66,11 @@ runs:
         else
           BUILD="${GITHUB_RUN_NUMBER:-0}"
           CHANNEL="${INPUT_CHANNEL:-dev}"
-          VERSION_TAG="v${CLEAN_VERSION}-build.${BUILD}-channel.${CHANNEL}"
+          case "$CHANNEL" in
+            stable)  VERSION_TAG="v${CLEAN_VERSION}" ;;
+            insider) VERSION_TAG="v${CLEAN_VERSION}-insider.${BUILD}" ;;
+            *)       VERSION_TAG="v${CLEAN_VERSION}-dev.${BUILD}" ;;
+          esac
         fi
 
         echo "clean_version=$CLEAN_VERSION" >> "$GITHUB_OUTPUT"
